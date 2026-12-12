@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 6px; vertical-align: middle; }
+    th { background: #f9f9f9; }
+    td small { color: #555; font-size: 0.85em; }
+
+    .dropdown {
+      position: relative;
+      display: inline-block;
+      width: 220px;
+    }
+    .dropbtn {
+      width: 100%;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 10px;
+      cursor: pointer; border: 1px solid #ccc; border-radius: 6px;
+      background-color: #f8f8f8; font-size: 1rem;
+    }
+    .dropbtn .arrow { font-size: 1.4em; margin-left: 8px; }
+
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      background-color: #fff;
+      border: 1px solid #ccc;
+      width: 100%;
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 1;
+      padding: 6px;
+      border-radius: 6px;
+    }
+    .dropdown-content label { display: block; cursor: pointer; padding: 2px 0; }
+    .dropdown.show .dropdown-content { display: block; }
+
+    .aos-code-box {
+      margin-top: 6px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .aos-code-box input { flex: 1; padding: 4px; }
+    .aos-message { font-size: 1.2rem; margin-top: 4px; color: #555; }
+  </style>
+</head>
+<body>
+  <h2>Special Awards Assignment</h2>
+  <table id="entriesTable">
+    <thead>
+      <tr>
+        <th>Entry ID</th>
+        <th>Exhibit</th>
+        <th>Exhibitor</th>
+        <th>Entry Name</th>
+        <th>Special Award</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    let awards = [];
+    let entries = [];
+
+    google.script.run.withSuccessHandler(initTable).getData();
+    google.script.run.withSuccessHandler(setAwards).getSpecialAwards();
+
+    function setAwards(list) {
+      awards = list;
+      if (entries.length) renderTable();
+    }
+
+    function initTable(data) {
+      entries = data.entries;
+      if (awards.length) renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.querySelector("#entriesTable tbody");
+      tbody.innerHTML = "";
+
+      entries.forEach(entry => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${entry.entryId}</td>
+          <td>${entry.exhibit}</td>
+          <td>${entry.exhibitor}</td>
+          <td>
+            ${entry.entryName}
+            ${entry.parents ? `<br><small>${entry.parents}</small>` : ""}
+          </td>
+          <td class="special-column" data-entry-id="${entry.entryId}"></td>
+        `;
+
+        const tdAward = tr.querySelector("td:last-child");
+
+        // --- Dropdown ---
+        const dropdown = document.createElement("div");
+        dropdown.className = "dropdown";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "dropbtn";
+
+        const menu = document.createElement("div");
+        menu.className = "dropdown-content";
+
+        // --- Existing Special text ---
+        const existingText = (entry.special || "").trim();
+
+        // Detect Pulled-for-AOS flag EVEN IF extra text exists
+        const hasPulledForAOS =
+          /Pulled for AOS Judging/i.test(existingText);
+
+        // --- Update button label (shows full Special text) ---
+        function updateButtonText(textOverride) {
+          const labelText =
+            textOverride ??
+            existingText ??
+            "Select Awards";
+
+          button.innerHTML = `
+            <span class="label">${labelText || "Select Awards"}</span>
+            <span class="arrow">▾</span>
+          `;
+        }
+
+        // --- Build checkboxes ---
+        awards.forEach(a => {
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = a;
+
+          // ✔ Fix: Pulled-for-AOS stays checked even with scores
+          if (
+            a === "Pulled for AOS Judging" &&
+            hasPulledForAOS
+          ) {
+            checkbox.checked = true;
+          } else if (existingText.split(/\s*,\s*/).includes(a)) {
+            checkbox.checked = true;
+          }
+
+          checkbox.addEventListener("change", () => {
+            const selectedFlags = Array.from(
+              menu.querySelectorAll("input:checked")
+            ).map(cb => cb.value);
+
+            google.script.run.assignSpecialAward(
+              entry.entryId,
+              selectedFlags
+            );
+
+            updateButtonText(selectedFlags.join(", "));
+
+            if (selectedFlags.includes("Pulled for AOS Judging")) {
+              showAOSBox(tdAward, entry.entryId, button);
+            } else {
+              removeAOSBox(tdAward);
+            }
+          });
+
+          label.appendChild(checkbox);
+          label.appendChild(document.createTextNode(" " + a));
+          menu.appendChild(label);
+        });
+
+        // Initial button label
+        updateButtonText(existingText);
+
+        // Dropdown behavior
+        button.addEventListener("click", e => {
+          e.stopPropagation();
+          dropdown.classList.toggle("show");
+        });
+
+        dropdown.addEventListener("mouseleave", () => {
+          dropdown.classList.remove("show");
+        });
+
+        dropdown.appendChild(button);
+        dropdown.appendChild(menu);
+        tdAward.appendChild(dropdown);
+
+        // ✔ Ensure AOS box appears if text already exists
+        if (hasPulledForAOS) {
+          showAOSBox(tdAward, entry.entryId, button);
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function showAOSBox(cell, entryId, button) {
+      if (cell.querySelector(".aos-code-box")) return; // already exists
+
+      const box = document.createElement("div");
+      box.className = "aos-code-box";
+      box.innerHTML = `
+        <input type="text" placeholder="Enter AOS code (e.g., AM 80)">
+        <button>Save</button>
+      `;
+      const msg = document.createElement("div");
+      msg.className = "aos-message";
+
+      const input = box.querySelector("input");
+      const btn = box.querySelector("button");
+
+      // Pre-fill the input if code already exists in dropdown label
+      const existingText = button.querySelector(".label")?.textContent || "";
+      const match = existingText.match(/Pulled for AOS Judging\s*\(([^)]+)\)/i);
+      if (match) {
+        input.value = match[1]; // pre-fill with saved AOS code
+      }
+
+      btn.addEventListener("click", () => {
+        const raw = input.value.trim();
+
+        // Allow one or more awards: CODE + space + two digits, comma separated
+        const pattern =
+          /^(?:AM|HCC|FCC|CCM|CCE|CBR|CHM|JC|AQ|SC|ST)\s\d{2}(?:\s*,\s*(?:AM|HCC|FCC|CCM|CCE|CBR|CHM|JC|AQ|SC|ST)\s\d{2})*$/i;
+
+        if (!pattern.test(raw)) {
+          msg.textContent =
+            "❌ Format: AM 81 or AM 81, HCC 75 (code + space + two digits)";
+          return;
+        }
+
+        // Normalize formatting before save
+        const normalized = raw
+          .split(",")
+          .map(v => v.trim().toUpperCase())
+          .join(", ");
+
+        msg.textContent = "⏳ Saving...";
+
+        google.script.run
+          .withSuccessHandler(updatedValue => {
+            msg.textContent = "✅ Saved!";
+
+            // Leave the input box with the saved text
+            input.value = normalized;
+
+            // Update ONLY the dropdown label text (do not rebuild dropdown)
+            const labelSpan = button.querySelector(".label");
+            if (labelSpan) {
+              labelSpan.textContent = updatedValue;
+            }
+          })
+          .withFailureHandler(err => {
+            msg.textContent = "❌ Error: " + err.message;
+          })
+          .assignAOSCode(entryId, normalized);
+      });
+
+      cell.appendChild(box);
+      cell.appendChild(msg);
+    }
+
+
+    function removeAOSBox(cell) {
+      const box = cell.querySelector(".aos-code-box");
+      const msg = cell.querySelector(".aos-message");
+      if (box) box.remove();
+      if (msg) msg.remove();
+    }
+  </script>
+</body>
+</html>

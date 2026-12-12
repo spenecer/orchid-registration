@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      .form-container {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: 400px;
+        padding: 20px;
+        background: #f9f9f9;
+        border-radius: 12px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        font-family: Arial, sans-serif;
+      }
+
+      #myFile {
+        display: none;
+      }
+
+      .button {
+        background-color: #28a745;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: background 0.3s, transform 0.2s;
+        text-align: center;
+      }
+
+      .button:hover {
+        background-color: #45a049;
+        transform: scale(1.02);
+      }
+
+      .file-label {
+        display: inline-block;
+        background-color: #007bff;
+        padding: 10px 20px;
+        border-radius: 6px;
+        color: white;
+        cursor: pointer;
+        transition: background 0.3s, transform 0.2s;
+        white-space: nowrap;
+      }
+
+      .file-label:hover {
+        background-color: #0056b3;
+        transform: scale(1.02);
+      }
+
+      /* File row layout */
+      .file-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .file-name {
+        flex: 1;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 14px;
+        color: #555;
+        font-style: italic;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #status {
+        font-size: 14px;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Upload Excel File to Orchid Registration</h2>
+    <p><b>Instructions:</b></p>
+    <p>The Excel Spreadsheet should have a tab named 'Orchid Registration' with columns Exhibit, Exhibitor,
+    Entry Name, Parent 1, Parent 2, Class, and AOS for entering information about the orchids for the show.</p>
+    <ul>
+      <li>Exhibit - Exhibit # or identification, obtained from Show Chair</li>
+      <li>Exhibitor - Exhibitor (will be the ID for each exhibitor in a given exhibit. It consists of the exhibit number followed by a letter.  Example exhibit 1, exhibitor 1A, exhibitor 1B etc.)</li>
+      <li>Entry Name - The name of the orchid being entered</li>
+      <li>Parent 1 - (Optional) Name of one Parent</li>
+      <li>Parent 2 - (Optional) Name of other Parent</li>
+      <li>Class - Class in which orchid is entered for judging, obtained from Show Schedule</li>
+      <li>AOS - (Y or N) Yes or No, should orchid be considered for AOS Award Judging</li>
+    </ul>
+    <p>The Excel Spreadsheet should have a tab named 'Exhibit' with columns Exhibit, Exhibitor, Name,
+      Email, Phone Number, and Address for entering information about each exhibit and exhibitor for the show.
+      An email or a phone number should be entered for every exhibitor so that if a plant pulled for AOS judging
+      is awarded, the judges can contact the exhibitor. Multiple exhibits and exhibitors can be entered on any spreadsheet.</p>
+    <ul>
+      <li>Exhibit - Exhibit # or identification, obtained from Show Chair</li>
+      <li>Exhibitor - Exhibitor (will be the ID for each exhibitor in a given exhibit. It consists of the exhibit number followed by a letter.  Example exhibit 1, exhibitor 1A, exhibitor 1B etc.)</li>
+      <li>Name - Name of the Exhibitor</li>
+      <li>Email - Email for the Exhibitor</li>
+      <li>Phone Number - Phone Number for the Exhibitor (cell phone preferred)</li>
+      <li>Address - (Optional) Address for the Exhibitor, used only to enter Exhibitor into AOS Award System</li>
+    </ul>
+
+    <p>To upload multiple orchid entries at once, select Excel file in .xls or .xlsx format. A blank registration Excel
+    file can be obtained from the Show Chair or <a href="https://docs.google.com/spreadsheets/d/15h_P3YDb2C03B1J9s-ZkD50ctyip7_Fo/edit?usp=sharing&ouid=102541399372129974752&rtpof=true&sd=true" target="_blank">downloaded from Google Drive</a>.</p>
+
+    <form id="uploadForm" class="form-container">
+      <div class="file-row">
+        <label for="myFile" class="file-label">Choose File</label>
+        <input type="file" id="myFile" accept=".xls,.xlsx" required>
+        <span class="file-name" id="fileName">No file chosen</span>
+      </div>
+
+      <input class="button" type="submit" value="Upload">
+      <div id="status"></div>
+    </form>
+
+    <script>
+      // Show filename after choosing a file
+      document.getElementById("myFile").addEventListener("change", function() {
+        const fileName = this.files.length > 0 ? this.files[0].name : "No file chosen";
+        document.getElementById("fileName").textContent = fileName;
+      });
+
+      // Handle form submit
+      document.getElementById("uploadForm").addEventListener("submit", function(e) {
+        e.preventDefault();
+        document.getElementById("status").innerText = "Uploading...";
+
+        const fileInput = document.getElementById("myFile").files[0];
+        if (!fileInput) {
+          alert("Please select a file first.");
+          document.getElementById("status").innerText = "";
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const base64Data = e.target.result.split(",")[1];
+          google.script.run
+            .withSuccessHandler(function(msg) {
+              document.getElementById("status").innerText = msg;
+            })
+            .uploadFile(fileInput.name, base64Data);
+        };
+        reader.readAsDataURL(fileInput);
+      });
+    </script>
+  </body>
+</html>

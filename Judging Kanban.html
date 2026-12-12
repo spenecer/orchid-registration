@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Kanban Board</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 10px;
+      }
+
+      /* Spinner overlay hidden by default */
+      #spinnerOverlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-color: rgba(0,0,0,0.4);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        color: white;
+        font-weight: bold;
+        font-size: 1.2em;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      #spinnerOverlay.show {
+        display: flex;
+        opacity: 1;
+      }
+
+      #spinnerContainer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      #spinner {
+        border: 8px solid #f3f3f3;
+        border-top: 8px solid #4a90e2;
+        border-radius: 50%;
+        width: 60px;
+        height: 60px;
+        animation: spin 1s linear infinite;
+        margin-bottom: 12px;
+      }
+
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+
+      #reportBtn {
+        padding: 10px 20px;
+        font-size: 16px;
+        font-weight: bold;
+        background: #28a745;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+
+      #reportBtn:hover {
+        background-color: #45a049 !important; /* Darker green on hover */
+      }
+
+      /* Kanban board styles */
+      .board {
+        display: flex;
+        overflow-x: auto;
+        gap: 16px;
+      }
+      .team-column {
+        flex: 1;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 10px;
+        background: #f9f9f9;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+      .team-header {
+        font-weight: bold;
+        margin-bottom: 8px;
+      }
+      .trophy-card {
+        padding: 8px;
+        margin: 4px 0;
+        background: white;
+        border: 1px solid #aaa;
+        border-radius: 6px;
+        cursor: grab;
+      }
+      .trophy-card.pending {
+        opacity: 0.6;
+        font-style: italic;
+      }
+      .dropzone {
+        flex: 1;
+        min-height: 100px;
+        border: 2px dashed transparent;
+        transition: border-color 0.2s;
+      }
+      .dropzone.drag-over {
+        border-color: #4a90e2;
+      }
+      .team-footer {
+        font-weight: bold;
+        margin-top: 8px;
+        text-align: center;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Generate report button -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <button id="reportBtn">Generate Team Report</button>
+      <span>Total Entries: <span id="entryTotal" style="font-weight:bold;"></span></span>
+    </div>
+    <!-- Spinner overlay -->
+    <div id="spinnerOverlay">
+      <div id="spinnerContainer">
+        <div id="spinner"></div>
+        <div id="spinnerMessage">Running...</div>
+      </div>
+    </div>
+
+    <!-- Kanban board -->
+    <div class="board" id="board"></div>
+
+    <script>
+      const reportBtn = document.getElementById("reportBtn");
+      const spinnerOverlay = document.getElementById("spinnerOverlay");
+
+      function showSpinner() {
+        spinnerOverlay.classList.add("show");
+      }
+
+      function hideSpinner() {
+        spinnerOverlay.classList.remove("show");
+      }
+
+      reportBtn.addEventListener("click", () => {
+        showSpinner();
+        reportBtn.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(url => {
+            hideSpinner();
+            window.location.href = url;
+          })
+          .generateTeamReport();
+      });
+
+      showSpinner();
+      let appData = {};
+
+      function renderBoard(data) {
+        appData = data;
+        const board = document.getElementById("board");
+        board.innerHTML = "";
+
+        const renderColumn = (teamId, teamName) => {
+          const col = document.createElement("div");
+          col.className = "team-column";
+          col.dataset.teamId = teamId || "";
+
+          const header = document.createElement("div");
+          header.className = "team-header";
+          header.textContent = teamName;
+          col.appendChild(header);
+
+          const dropzone = document.createElement("div");
+          dropzone.className = "dropzone";
+
+          dropzone.addEventListener("dragover", e => {
+            e.preventDefault();
+            dropzone.classList.add("drag-over");
+          });
+          dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+          dropzone.addEventListener("drop", e => {
+            e.preventDefault();
+            dropzone.classList.remove("drag-over");
+            const tg = e.dataTransfer.getData("text/plain");
+
+            const tempCard = document.createElement("div");
+            tempCard.className = "trophy-card pending";
+            tempCard.innerText = `Assigning ${tg}...`;
+
+            if (dropzone.firstChild) {
+              dropzone.insertBefore(tempCard, dropzone.firstChild);
+            } else {
+              dropzone.appendChild(tempCard);
+            }
+
+            google.script.run
+              .withSuccessHandler(data => {
+                renderBoard(data);
+              })
+              .withFailureHandler(err => {
+                alert("Error: " + err.message);
+              })
+              .assignTrophyGroupToTeam(tg, teamId || "");
+          });
+
+          const assignedClasses = data.trophyGroups
+            .filter(g => (g.assignedTeam || "") === (teamId || ""))
+            .flatMap(g => g.classes.map(c => c.class));
+
+          const totalEntries = data.entries.filter(e => assignedClasses.includes(e.class)).length;
+
+          const footer = document.createElement("div");
+          footer.className = "team-footer";
+          footer.textContent = `Total Entries: ${totalEntries}`;
+          col.appendChild(footer);
+
+          data.trophyGroups
+            .filter(g => (g.assignedTeam || "") === (teamId || ""))
+            .forEach(g => dropzone.appendChild(createGroupCard(g, data.entries)));
+
+          col.appendChild(dropzone);
+          return col;
+        };
+
+        data.teams.forEach(team => board.appendChild(renderColumn(team.id, `Team ${team.id} (${team.members})`)));
+        board.appendChild(renderColumn("", "Unassigned"));
+      }
+
+      function createGroupCard(group, entries) {
+        const card = document.createElement("div");
+        card.className = "trophy-card";
+        card.draggable = true;
+
+        card.addEventListener("dragstart", e => {
+          e.dataTransfer.setData("text/plain", group.trophyGroup);
+        });
+
+        const title = document.createElement("div");
+        title.style.fontWeight = "bold";
+        title.textContent = group.trophyGroup;
+        card.appendChild(title);
+
+        const classNames = group.classes.map(c => c.class);
+        const entryCount = entries.filter(e => classNames.includes(e.class)).length;
+
+        const countDiv = document.createElement("div");
+        countDiv.textContent = `Entries: ${entryCount}`;
+        countDiv.style.fontSize = "0.9em";
+        countDiv.style.marginBottom = "4px";
+        card.appendChild(countDiv);
+
+        const list = document.createElement("ul");
+        group.classes.forEach(c => {
+          const li = document.createElement("li");
+          li.textContent = `${c.class} – ${c.description}`;
+          list.appendChild(li);
+        });
+        card.appendChild(list);
+
+        return card;
+      }
+
+      google.script.run
+        .withSuccessHandler(data => {
+          console.log("Kanban Fetched data:", data);
+          document.getElementById("entryTotal").textContent = data.totalEntries;
+          renderBoard(data);
+          hideSpinner();
+        })
+        .withFailureHandler(err => {
+          hideSpinner();
+          alert("Error fetching data: " + err.message);
+        })
+        .getData();
+    </script>
+  </body>
+</html>

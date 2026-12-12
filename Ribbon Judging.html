@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    hr { border: none; border-top: 2px solid #ccc; margin: 20px 0; }
+
+    /* Tabs */
+    .tabs { display: flex; margin-bottom: 10px; border-bottom: 2px solid #ccc; }
+    .tab { padding: 10px 15px; margin-right: 5px; border: 1px solid #ccc; border-bottom: none;
+           border-radius: 6px 6px 0 0; cursor: pointer; background: #f0f0f0; }
+    .tab.active { background: #fff; font-weight: bold; }
+
+    /* Panels */
+    .panel { display: none; border: 1px solid #ccc; padding: 10px; border-radius: 0 6px 6px 6px; }
+    .panel.active { display: block; }
+
+    .trophy-group { margin-top: 15px; }
+    .class-block { margin: 10px 0; }             /* flush-left per your request */
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 6px; vertical-align: middle; }
+    th { background: #f9f9f9; }
+    td input[type="checkbox"] { display:block; margin: 0 auto; } /* centered checkboxes */
+    select.class-move { font-size: 0.85em; padding: 2px 4px; max-width: 180px; } /* compact move select */
+
+    /* Highlight for moved row (brief animation) */
+    .highlight { animation: highlightAnim 1s ease; }
+    @keyframes highlightAnim {
+      0% { background-color: #ffff99; }
+      100% { background-color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <div id="tabs"></div>
+  <div id="panels"></div>
+
+  <script>
+    // remember which team tab is active across rebuilds
+    if (!document.body.dataset.activeTeam) document.body.dataset.activeTeam = "";
+
+    // Activate a tab and save activeTeam
+    function activateTab(teamId, el) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      el.classList.add("active");
+      const panel = document.getElementById(`panel-${teamId}`);
+      if (panel) panel.classList.add("active");
+      document.body.dataset.activeTeam = teamId;
+    }
+
+    // Build the UI. highlightInfo optional: { entryId: "..." } to highlight row after rebuild
+    function buildTeamTabs(data, highlightInfo = null) {
+      const { teams, trophyGroups, entries } = data;
+      let tabsHtml = `<div class="tabs">`;
+      let panelsHtml = ``;
+
+      // ensure activeTeam exists in teams; if not, fallback to first team
+      const knownTeamIds = teams.map(t => t.id);
+      let activeTeam = document.body.dataset.activeTeam || "";
+      if (!activeTeam || knownTeamIds.indexOf(activeTeam) === -1) {
+        activeTeam = teams.length ? teams[0].id : "";
+        document.body.dataset.activeTeam = activeTeam;
+      }
+
+      teams.forEach(team => {
+        const isActive = (team.id === activeTeam);
+        tabsHtml += `<div class="tab ${isActive ? "active" : ""}" onclick="activateTab('${team.id}', this)">
+                       ${team.members || "Team " + team.id}
+                     </div>`;
+
+        panelsHtml += `<div id="panel-${team.id}" class="panel ${isActive ? "active" : ""}">`;
+
+        const assignedGroups = trophyGroups.filter(g => g.assignedTeam === team.id);
+        if (!assignedGroups.length) {
+          panelsHtml += `<p><em>No trophy groups assigned.</em></p>`;
+        }
+
+        assignedGroups.forEach(g => {
+          panelsHtml += `<div class="trophy-group"><h3>${g.trophyGroup}</h3>`;
+
+          g.classes.forEach(c => {
+            const classEntries = entries.filter(e => e.class === c.class);
+            panelsHtml += `<div class="class-block"><h4>Class ${c.class}: ${c.description}</h4>`;
+
+            if (!classEntries.length) {
+              panelsHtml += `<p><em>No entries in Class ${c.class}.</em></p>`;
+            } else {
+              panelsHtml += `<table>
+                <tr>
+                  <th>Entry ID</th>
+                  <th>Exhibit</th>
+                  <th>Exhibitor</th>
+                  <th>Entry</th>
+                  <th>1st</th>
+                  <th>2nd</th>
+                  <th>3rd</th>
+                  <th>Best of Class</th>
+                  <th>Move to</th>
+                </tr>`;
+
+              classEntries.forEach(e => {
+                const options = g.classes.map(opt =>
+                  `<option value="${opt.class}" ${opt.class === e.class ? "selected" : ""}>${opt.class}</option>`
+                ).join("");
+
+                panelsHtml += `<tr id="row-${e.entryId}">
+                  <td>${e.entryId}</td>
+                  <td>${e.exhibit}</td>
+                  <td>${e.exhibitor}</td>
+                  <td>${e.entryName}${e.parents ? `<br><small>${e.parents}</small>` : ""}</td>
+                  <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="1st" onchange="updateVote('${e.entryId}','1st',this.checked)"></td>
+                  <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="2nd" onchange="updateVote('${e.entryId}','2nd',this.checked)"></td>
+                  <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="3rd" onchange="updateVote('${e.entryId}','3rd',this.checked)"></td>
+                  <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="Best of Class" onchange="updateVote('${e.entryId}','Best of Class',this.checked)"></td>
+                  <td style="text-align:center"><select class="class-move" data-entry="${e.entryId}" onchange="moveEntryClass('${e.entryId}', this.value)">${options}</select></td>
+                </tr>`;
+              });
+
+              panelsHtml += `</table>`;
+            }
+
+            panelsHtml += `</div>`; // class-block
+          });
+
+          panelsHtml += `<hr></div>`; // trophy-group
+        });
+
+        panelsHtml += `</div>`; // panel
+      });
+
+      tabsHtml += `</div>`; // tabs wrapper
+
+      document.getElementById("tabs").innerHTML = tabsHtml;
+      document.getElementById("panels").innerHTML = panelsHtml;
+
+      // Sync checkboxes with sheet values
+      syncVotes();
+
+      // If caller asked to highlight a specific moved entry, do it after render
+      if (highlightInfo && highlightInfo.entryId) {
+        const movedRow = document.getElementById(`row-${highlightInfo.entryId}`);
+        if (movedRow) {
+          movedRow.classList.add("highlight");
+          setTimeout(() => movedRow.classList.remove("highlight"), 1000);
+        }
+      }
+    }
+
+    // --- Update a vote back to sheet ---
+    function updateVote(entryId, column, value) {
+      google.script.run.withSuccessHandler(vote => {
+        const cb = document.querySelector(
+          `input.vote[data-entry="${vote.entryId}"][data-field="${column}"]`
+        );
+        if (cb) {
+          const serverValue = (vote[column] === true || vote[column] === "TRUE");
+          if (cb.checked !== serverValue) {
+            cb.checked = serverValue; // only adjust if different
+          }
+        }
+      }).updateVote(entryId, column, value);
+    }
+
+    // --- Refresh all checkboxes from sheet ---
+    function syncVotes() {
+      google.script.run.withSuccessHandler(votes => {
+        votes.forEach(v => {
+          const id = v.entryId;
+          ["1st","2nd","3rd","Best of Class"].forEach(col => {
+            const cb = document.querySelector(
+              `input.vote[data-entry="${id}"][data-field="${col}"]`
+            );
+            if (cb) cb.checked = (v[col] === true || v[col] === "TRUE");
+          });
+        });
+      }).getVotes();
+    }
+
+    // --- Load data on start ---
+    google.script.run.withSuccessHandler(data => {
+      console.log("Ribbon Voting fetched data:", data);
+      buildTeamTabs(data);
+    }).getData();
+
+    // --- Periodic sync to pick up other judges’ changes ---
+    setInterval(syncVotes, 15000); // every 15 seconds
+
+    // Move entry to another class (client only lists classes in same trophy group)
+    function moveEntryClass(entryId, newClass) {
+      if (!newClass) return;
+      // update server, then reload data and highlight moved row
+      google.script.run.withSuccessHandler(() => {
+        google.script.run.withSuccessHandler(data => {
+          buildTeamTabs(data, { entryId: entryId });
+        }).getData();
+      }).updateEntryClass(entryId, newClass);
+    }
+
+    // Initial load
+    google.script.run.withSuccessHandler(buildTeamTabs).getData();
+  </script>
+</body>
+</html>

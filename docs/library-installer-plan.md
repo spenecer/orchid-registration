@@ -80,6 +80,10 @@ Move the library into a **standalone script project** instead of keeping it boun
    - Delete commented-out blocks and the unused `ui` in `generateJudgingSheet`.
    - Factor the shared "copy columns by header" core out of the three `replaceSociety*_` functions.
 
+## Documentation
+
+- [ ] **Help files and a tutorial** for end users, hosted on the Google Site (not repo markdown). Cover the show workflow in [README.md](../README.md), each web app page, and each Orchid Tools menu item. Should be part of the installer's Site so each new show gets a copy.
+
 ## Suggested order
 
 1. Fix the top-level `folder` problem and add the `Settings` tab + `setup()`.

@@ -1,0 +1,58 @@
+# Orchid Show Registration
+
+Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites.
+
+> End-user help and the step-by-step tutorial live on the show's Google Site, not in this repository. This README describes how the system is put together and how a show runs through it.
+
+## How the system is put together
+
+| Part | What it is | Who uses it |
+|------|------------|-------------|
+| **Entry spreadsheet** | An Excel file that exhibitors fill in with their entries. [Blank template](https://docs.google.com/spreadsheets/d/15h_P3YDb2C03B1J9s-ZkD50ctyip7_Fo/edit) | Registrar, exhibitors |
+| **Backend** | A Google Sheet that acts as the database, with the Apps Script in this repo bound to it. The **🏷 Orchid Tools** menu runs labels, judging sheets, reports, and show setup. | Registrar, Show Chair |
+| **Frontend** | A Google Site that embeds the script's web apps. | Registrar, Judging Chair, Recording Clerks, Show Chair |
+
+### Web app pages
+
+The deployed web app serves one page per `page` URL parameter:
+
+| `?page=` | Page | Used for |
+|----------|------|----------|
+| `upload` (default) | Upload Form | Uploading the Excel entry spreadsheet |
+| `kanban` | Judging Kanban | Assigning classes / trophy groups to judging teams |
+| `ribbon` | Ribbon Judging | E-voting ribbons during judging |
+| `special` | Special Awards | Recording special awards |
+
+### Naming rules
+
+- **Columns are matched by header name, not position.** Columns may be reordered or resized, but header names must not be changed.
+- **Required tab names are fixed** in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`.
+- **Society/show schedule tabs** store each society's classes, trophy groups, and special awards. They can have any name that doesn't start with a required tab name. By convention, put the society or show name first, then the type: `AOS Classes`, `AOS Trophy Group`, `AOS Special Awards`. **Setup Show** finds societies by tabs ending in ` Classes`.
+- **The Special Awards tab must always include `Pulled for AOS Judging`**, spelled exactly like that, including in every society's Special Awards storage tab. The Special Awards page and its code look for this exact text.
+
+## Show workflow
+
+1. **Distribute the entry spreadsheet.** The Registrar sends the Excel spreadsheet to exhibitors with a return deadline.
+   - Each entry must include the Exhibit/Display it belongs to.
+   - **Parent 1** and **Parent 2** are optional. All other columns are required.
+   - The **AOS** column must be **Y** (Yes) or **N** (No). Don't leave it blank.
+   - On the **Exhibitor** tab, each exhibitor needs an ID (a number-letter combination), a name, and either a phone number or an email. Phone is preferred.
+2. **Enter the entries.** The Registrar adds entries with the uploader or by copying and pasting rows into the Google Sheet. Entry numbers are generated when entries are added.
+3. **Make plant labels.** The Registrar runs **Generate Labels**.
+4. **Hand out labels at setup.** Exhibitors get their plant labels at setup and return the labels for any plants that didn't make it to the show.
+5. **Remove no-shows.** The Registrar deletes the row for each plant that didn't arrive. Entries are **not** renumbered; every entry number stays unique.
+6. **Assign judging teams.** The Judging Chair uses the **Judging Kanban** to decide which plants each judging team will judge.
+7. **Print judging sheets.** The Registrar prints judging sheets by team (**Judging Sheets by Team**). One copy per team is the **Master**: print it on different-colored paper or mark it. The Master goes to the team's Recording Clerk and comes back to the Show Chair, who uses it to record ribbons, or to check against the Ribbon Judging page if the team used e-voting.
+8. **Judging day.** Judging sheets go out to the teams and ribbons are handed out. The Recording Clerk records results on the sheet, or by e-voting on the **Ribbon Judging** page of the Google Site. The Master copy is returned to receive the Best in Class ribbon. *E-voting needs a reliable internet connection for the whole session.*
+9. **Record ribbons.** If a team didn't use e-voting, the Show Chair enters its ribbons.
+10. **Record special awards.** The Show Chair records special awards on the **Special Awards** page of the Google Site.
+11. **Make society reports.** The Show Chair makes a PDF report for each participating society with **Exhibit Report**.
+12. **Reset for the next show.** If several societies in a judging region share one copy of the Orchid Registration, the Show Chair prepares it for the next show by running **Clear Last Show** and then **Setup Show**.
+13. **Adding a new society.** Before running **Setup Show**, the Show Chair must add that society's Classes and Trophy Groups tabs.
+    - Classes and Trophy Groups can be changed either in the society's storage tabs before Setup Show, or on the fly in the live tabs. Either way, **make sure Classes and Trophy Groups match.**
+    - If classes have already been assigned to a judging team, zero out/delete that team's assignment so it can be reassigned correctly on the Kanban board.
+
+## Development
+
+- Apps Script source lives at the repo root and is pushed with [clasp](https://github.com/google/clasp): `npx clasp push`.
+- Planned work (library + installer split, bug fixes, cleanup): [docs/library-installer-plan.md](docs/library-installer-plan.md).

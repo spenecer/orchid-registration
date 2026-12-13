@@ -1,51 +1,34 @@
+const VOTE_COLUMNS = ["1st", "2nd", "3rd", "Best of Class"];
+
 /**
  * Get vote status for all entries (sync checkboxes)
  */
 function getVotes() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName("Orchid Registration");
-  const data = sheet.getDataRange().getValues();
-  const map = indexMap(data[0]);
-  return data.slice(1).map(r => ({
-    entryId: String(r[map["Entry ID"]] || ""),
-    "1st": r[map["1st"]] || "",
-    "2nd": r[map["2nd"]] || "",
-    "3rd": r[map["3rd"]] || "",
-    "Best of Class": r[map["Best of Class"]] || ""
+  return readTable_(SHEETS.REG, ["Entry ID"]).rows.map(r => ({
+    entryId: str_(r["Entry ID"]),
+    "1st": r["1st"] || "",
+    "2nd": r["2nd"] || "",
+    "3rd": r["3rd"] || "",
+    "Best of Class": r["Best of Class"] || ""
   }));
 }
 
 // --- Update a vote ---
 function updateVote(entryId, column, value) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName("Orchid Registration");
-  const data = sheet.getDataRange().getValues();
-  const map = indexMap(data[0]);
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][map["Entry ID"]]) === entryId) {
-      const val = value ? "TRUE" : "";
-      sheet.getRange(i + 1, map[column] + 1).setValue(val);
+  if (VOTE_COLUMNS.indexOf(column) === -1) throw new Error(`Unknown vote column: ${column}`);
+  const { table, row } = findEntryRow_(entryId, [column]);
+  const val = value ? "TRUE" : "";
+  setCell_(table, row, column, val);
 
-      // Return just this update
-      return {
-        entryId: entryId,
-        [column]: val
-      };
-    }
-  }
+  // Return just this update
+  return {
+    entryId: entryId,
+    [column]: val
+  };
 }
 
 // --- Move an entry to another class within the same trophy group ---
 function updateEntryClass(entryId, newClass) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName("Orchid Registration");
-  const data = sheet.getDataRange().getValues();
-  const map = indexMap(data[0]);
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][map["Entry ID"]]) === entryId) {
-      sheet.getRange(i + 1, map["Class"] + 1).setValue(newClass);
-      break;
-    }
-  }
+  const { table, row } = findEntryRow_(entryId, ["Class"]);
+  setCell_(table, row, "Class", newClass);
 }
-

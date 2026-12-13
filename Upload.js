@@ -1,8 +1,3 @@
-/**
- * CONFIGURATION
- */
-const MASTER_SHEET_ID = "PRODUCTION_SHEET_ID_REMOVED"; // ID of your master sheet
-const MASTER_TAB_NAME = "Orchid Registration";                   // Tab name in master sheet
 
 /**
  * Serve the HTML upload form
@@ -52,34 +47,23 @@ function getContentType(filename) {
  */
 
 function uploadFile(filename, base64Data) {
+  let tempFile = null;
+  let convertedId = null;
   try {
     const contentType = getContentType(filename);
     const bytes = Utilities.base64Decode(base64Data);
     const blob = Utilities.newBlob(bytes, contentType, filename);
+    tempFile = DriveApp.createFile(blob);
 
-    // Convert Excel to Google Sheet
-    // const convertedFile = Drive.Files.insert(
-    //   {
-    //      title: filename.replace(/\.(xls|xlsx)$/i, ""), // remove extension
-    //     mimeType: MimeType.GOOGLE_SHEETS
-    //   },
-    //   blob
-    // );
-    // const blob = Utilities.newBlob(Utilities.base64Decode(base64Data), contentType, filename);
-    const tempFile = DriveApp.createFile(blob);
-
-    // Convert Excel to Google Sheets
+    // Convert Excel to Google Sheets (Drive v3 uses "name", not "title")
     const resource = {
-      title: filename.replace(/\.(xls|xlsx)$/i, ""),
+      name: filename.replace(/\.(xls|xlsx)$/i, ""),
       mimeType: MimeType.GOOGLE_SHEETS
     };
-    const convertedFile = Drive.Files.copy(resource, tempFile.getId());
+    convertedId = Drive.Files.copy(resource, tempFile.getId()).id;
 
-    const tempSpreadsheet = SpreadsheetApp.openById(convertedFile.id);
-    const allSheets = tempSpreadsheet.getSheets();
-    const masterSpreadsheet = SpreadsheetApp.openById(MASTER_SHEET_ID);
-
-    let rowsAdded = 0;
+    const tempSpreadsheet = SpreadsheetApp.openById(convertedId);
+    const masterSpreadsheet = SpreadsheetApp.getActiveSpreadsheet(); // the sheet this script is bound to
 
     // Helper: clean string for matching
     const clean = str => String(str).toLowerCase().replace(/\s+/g, "");
@@ -92,10 +76,10 @@ function uploadFile(filename, base64Data) {
       masterSheetMap[clean(ms.getName())] = ms;
     });
 
-    allSheets.forEach(sheet => {
-      const cleanExcelName = clean(sheet.getName());
+    let rowsAdded = 0;
 
-      const masterSheet = masterSheetMap[cleanExcelName];
+    tempSpreadsheet.getSheets().forEach(sheet => {
+      const masterSheet = masterSheetMap[clean(sheet.getName())];
       if (!masterSheet) {
         Logger.log(`Skipping sheet '${sheet.getName()}' (no match in master)`);
         return;
@@ -108,45 +92,46 @@ function uploadFile(filename, base64Data) {
         .getRange(1, 1, 1, masterSheet.getLastColumn())
         .getValues()[0];
 
-      // Map cleaned master headers to column index
+      // Map cleaned master headers to 0-based column index
       const headerIndexMap = {};
       masterHeaders.forEach((header, idx) => {
-        headerIndexMap[clean(header)] = idx + 1; // 1-based for appendRow positioning
+        headerIndexMap[clean(header)] = idx;
       });
 
       const fileHeaders = data[0].map(h => clean(h));
 
+      // Build all rows for this tab, matching columns by header name; skip fully blank rows
+      const newRows = [];
       for (let r = 1; r < data.length; r++) {
-        const rowObject = {};
-        for (let c = 0; c < fileHeaders.length; c++) {
-          const value = trimends(data[r][c]);
-          rowObject[fileHeaders[c]] = value;
-        }
-
         const newRow = new Array(masterHeaders.length).fill("");
-        for (let key in rowObject) {
-          if (headerIndexMap[key]) {
-            const colIndex = headerIndexMap[key] - 1;
-            newRow[colIndex] = rowObject[key];
-          }
-        }
-
-        masterSheet.appendRow(newRow);
-        rowsAdded++;
+        let hasValue = false;
+        fileHeaders.forEach((key, c) => {
+          const colIndex = headerIndexMap[key];
+          if (colIndex === undefined) return;
+          const value = trimends(data[r][c]);
+          newRow[colIndex] = value;
+          if (value !== "") hasValue = true;
+        });
+        if (hasValue) newRows.push(newRow);
       }
-      const startRow = masterSheet.getLastRow() - rowsAdded + 1;
-      const appendedRange = masterSheet.getRange(startRow, 1, rowsAdded, masterSheet.getLastColumn());
-      updateCount(null, masterSheet, appendedRange);
-    });
+      if (newRows.length === 0) return;
 
-    // Cleanup temp files
-    tempFile.setTrashed(true);
-    DriveApp.getFileById(convertedFile.id).setTrashed(true);
+      // Write the tab's rows in one call, then assign Entry IDs to just those rows
+      const startRow = masterSheet.getLastRow() + 1;
+      const appendedRange = masterSheet.getRange(startRow, 1, newRows.length, masterHeaders.length);
+      appendedRange.setValues(newRows);
+      updateCount(null, masterSheet, appendedRange);
+      rowsAdded += newRows.length;
+    });
 
     return `✅ Success! ${rowsAdded} rows added to matching master sheet tabs.`;
 
   } catch (err) {
     return "❌ Error: " + err.message;
+  } finally {
+    // Cleanup temp files, even if the upload failed part way
+    if (tempFile) tempFile.setTrashed(true);
+    if (convertedId) DriveApp.getFileById(convertedId).setTrashed(true);
   }
 }
 

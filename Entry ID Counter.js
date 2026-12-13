@@ -1,20 +1,25 @@
 /**
  * Assigns Entry IDs for new rows where Entry Name is filled and Entry ID is empty.
- * Can be called from onEdit/onChange or directly with a sheet and range.
+ * Can be called from onEdit or directly with a sheet and range.
  *
- * @param {Object} [e] Optional event object from onEdit/onChange.
+ * Entry IDs are max(existing numeric ID) + 1. A document lock serializes concurrent edits so two
+ * people adding entries at the same time can't get the same ID.
+ *
+ * @param {Object} [e] Optional event object from onEdit.
  * @param {Sheet} [sheetOverride] Optional sheet when calling directly.
  * @param {Range} [rangeOverride] Optional range when calling directly.
  */
 function updateCount(e, sheetOverride, rangeOverride) {
   const sheet = sheetOverride || (e && e.source.getActiveSheet());
-  if (!sheet || sheet.getName() !== "Orchid Registration") return;
+  if (!sheet || sheet.getName() !== SHEETS.REG) return;
 
   const range = rangeOverride || (e && e.range);
   if (!range) return;
 
-  const startRow = range.getRow();
-  const numRows = range.getNumRows();
+  // Ignore the header row: work on data rows only
+  const startRow = Math.max(range.getRow(), 2);
+  const numRows = range.getRow() + range.getNumRows() - startRow;
+  if (numRows < 1) return;
   const startCol = range.getColumn();
   const numCols = range.getNumColumns();
 
@@ -27,14 +32,25 @@ function updateCount(e, sheetOverride, rangeOverride) {
   // Only proceed if the range overlaps "Entry Name" column
   if (!(entryNameCol >= startCol && entryNameCol <= (startCol + numCols - 1))) return;
 
+  const lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    assignEntryIds_(sheet, startRow, numRows, entryIdCol, entryNameCol);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Fills blank Entry IDs for rows that have an Entry Name. Caller holds the document lock. */
+function assignEntryIds_(sheet, startRow, numRows, entryIdCol, entryNameCol) {
   // Read all Entry IDs and Entry Names for the affected rows
   const entryIdRange = sheet.getRange(startRow, entryIdCol, numRows, 1);
   const entryNameRange = sheet.getRange(startRow, entryNameCol, numRows, 1);
   const entryIds = entryIdRange.getValues();
   const entryNames = entryNameRange.getValues();
 
-  // Get all existing numeric IDs to find the next available
-  const allIds = sheet.getRange(2, entryIdCol, sheet.getLastRow() - 1).getValues().flat();
+  // Get all existing numeric IDs to find the next available (read inside the lock)
+  const allIds = sheet.getRange(2, entryIdCol, Math.max(sheet.getLastRow() - 1, 1)).getValues().flat();
   const numericIds = allIds.filter(id => typeof id === 'number' && !isNaN(id));
   let nextId = numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1;
 
@@ -55,9 +71,5 @@ function updateCount(e, sheetOverride, rangeOverride) {
 
 function onEdit(e) {
   updateCount(e);
-}
-
-function onChange(e) {
-  if (e.changeType === 'EDIT') updateCount(e);
 }
 

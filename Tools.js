@@ -84,15 +84,7 @@ function generatePlantLabels() {
     }
   }
 
-  outputDoc.saveAndClose();
-  const file = DriveApp.getFileById(outputDoc.getId()); // convert to File
-  const url = file.getUrl();
-  const htmlOutput = HtmlService
-    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Labels</a></p>`)
-    .setWidth(300)
-    .setHeight(80);
-
-  ui.showModalDialog(htmlOutput, "Labels Created");
+  showLink_(finalizeDoc_(outputDoc), "Labels");
 }
 
 function chooseTemplate() {
@@ -520,12 +512,7 @@ function generateWinnersReportFromSelection(selection) {
     });
   }
 
-  doc.saveAndClose();
-
-  const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_());
-
-  return file.getUrl();
+  return finalizeDoc_(doc);
 }
 
 function buildAndCreateReport(options) {
@@ -672,12 +659,7 @@ function buildAndCreateReport(options) {
 
   body.appendTable(tableData);
 
-  doc.saveAndClose();
-
-  const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_());
-
-  return file.getUrl();
+  return finalizeDoc_(doc);
 }
 
 function generateExhibitReport(exhibitName) {
@@ -776,14 +758,7 @@ function generateExhibitorReport() {
   });
 
   if (!fileUrl) return;
-
-  const htmlOutput = HtmlService.createHtmlOutput(
-    `<p>✅ <a href="${fileUrl}" target="_blank">Open Exhibitor Report</a></p>`
-  )
-    .setWidth(300)
-    .setHeight(80);
-
-  ui.showModalDialog(htmlOutput, "Exhibitor Report Created");
+  showLink_(fileUrl, "Exhibitor Report");
 }
 
 function getTrophyGroupMap() {
@@ -941,16 +916,7 @@ function generateEntryTally() {
     }
   }
 
-  doc.saveAndClose();
-  const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_());
-  const url = file.getUrl();
-  const htmlOutput = HtmlService
-    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Class and Trophy Group Report</a></p>`)
-    .setWidth(300)
-    .setHeight(80);
-  
-  ui.showModalDialog(htmlOutput, 'Report Created');
+  showLink_(finalizeDoc_(doc), "Class and Trophy Group Report");
 }
 
 function generateJudgingSheet(selectedClassOrList) {
@@ -1458,7 +1424,7 @@ function mergeDocsWithPageBreaks(docIds) {
     }
   });
 
-  Logger.log("Merged document created: " + mergedDoc.getUrl());
+  mergedDoc.saveAndClose();
   return mergedDoc.getId();
 }
 
@@ -1556,32 +1522,10 @@ function generateTeamReport() {
     headerRow.getCell(i).setBold(true);
   }
 
-  // Save and log link
-  doc.saveAndClose();
-  const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_());
-  const url = file.getUrl();
-  Logger.log("Report created: " + url);
-  
-  const htmlOutput = HtmlService
-    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Judging Team Report</a></p>`)
-    .setWidth(300)
-    .setHeight(80);
-
-  let ui;
-  try {
-    ui = SpreadsheetApp.getUi(); // only works in Sheet context
-  } catch (e) {
-    ui = null; // fallback for Web App
-  }
-  if (ui) {
-    // Called from Spreadsheet
-    ui.showModalDialog(htmlOutput, 'Judging Teams');
-  } else {
-    // Called from Web App or background execution
-    Logger.log("Running in a Web App or trigger; no UI available");
-    return url;
-  }
+  // Menu: show the link. Kanban web page: no UI, it uses the returned URL.
+  const url = finalizeDoc_(doc);
+  showLink_(url, "Judging Team Report");
+  return url;
 }
 
 function launchFrontEnd() {

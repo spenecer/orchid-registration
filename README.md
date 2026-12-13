@@ -47,13 +47,15 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
    - **Parent 1** and **Parent 2** are optional. All other columns are required.
    - The **AOS** column must be **Y** (Yes) or **N** (No). Don't leave it blank.
    - On the **Exhibitor** tab, each exhibitor needs an ID (a number-letter combination), a name, and either a phone number or an email. Phone is preferred.
-2. **Enter the entries.** The Registrar adds entries with the uploader or by copying and pasting rows into the Google Sheet. Entry numbers are generated when entries are added.
+2. **Enter the entries.** The Registrar adds entries with the uploader or by copying and pasting rows into the Google Sheet. Entry numbers are generated when entries are added: each new entry gets the highest entry number currently in the sheet plus 1.
 3. **Make plant labels.** The Registrar runs **Generate Labels**.
 4. **Hand out labels at setup.** Exhibitors get their plant labels at setup and return the labels for any plants that didn't make it to the show.
-5. **Remove no-shows.** The Registrar deletes the row for each plant that didn't arrive. Entries are **not** renumbered; every entry number stays unique.
+5. **Remove no-shows.** The Registrar deletes the row for each plant that didn't arrive. Deleting an entry never renumbers the other entries: every remaining entry keeps its number, so printed labels and judging sheets stay correct. (Because new entries take the highest number + 1, a number freed by deleting the highest-numbered entry can be given to the next new entry.)
 6. **Assign judging teams.** The Judging Chair uses the **Judging Kanban** to decide which plants each judging team will judge.
 7. **Print judging sheets.** The Registrar prints judging sheets by team (**Judging Sheets by Team**). One copy per team is the **Master**: print it on different-colored paper or mark it. The Master goes to the team's Recording Clerk and comes back to the Show Chair, who uses it to record ribbons, or to check against the Ribbon Judging page if the team used e-voting.
-8. **Judging day.** Judging sheets go out to the teams and ribbons are handed out. The Recording Clerk records results on the sheet, or by e-voting on the **Ribbon Judging** page of the Google Site. The Master copy is returned to receive the Best in Class ribbon. *E-voting needs a reliable internet connection for the whole session.*
+   - **Printing multiple copies:** in the printer dialog, set the number of copies and check **Collate**. Each copy then comes out as a complete set in order: the classes of one trophy group, then the next trophy group, and so on for the team.
+   - The Registrar then staples all the classes in each trophy group together.
+8. **Judging day.** Judging sheets go out to the teams and ribbons are handed out. The Recording Clerk records results on the sheet, or by e-voting on the **Ribbon Judging** page of the Google Site. The Master copy is returned to receive the Best in Class ribbon. *E-voting needs a constant internet connection for the whole session: each check mark is sent to the Google Sheet as it is tapped, so a check mark made while the connection is down is not recorded.* If the connection drops, the page shows a red **Not connected to internet.** bar and puts the check mark back the way it was. Re-tap it once the bar goes away.
 9. **Record ribbons.** If a team didn't use e-voting, the Show Chair enters its ribbons.
 10. **Record special awards.** The Show Chair records special awards on the **Special Awards** page of the Google Site.
 11. **Make society reports.** The Show Chair makes a PDF report for each participating society with **Exhibit Report**.

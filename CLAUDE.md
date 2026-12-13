@@ -19,6 +19,7 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 - **Society/show schedule tabs** (storage only, not part of the database) may have any name that doesn't start with a required tab name. Convention: society or show name first, then the type, e.g. `AOS Classes`, `AOS Trophy Group`, `AOS Special Awards`. `selectSocietyShow` relies on this suffix pattern.
 - **`Special Awards` must always include the award `Pulled for AOS Judging`** (exact text), in the live tab and in every society's Special Awards storage tab. `Special Awards.html` and `Special.js` match on it.
 - **AOS column** in entries is `Y` or `N`.
+- **Entry IDs are highest existing ID + 1, by design.** Deleting an entry must never renumber others. Reusing the number of a deleted highest entry is accepted; don't add a high-water-mark counter.
 
 ## Documentation
 

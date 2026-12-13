@@ -30,13 +30,50 @@
       0% { background-color: #ffff99; }
       100% { background-color: inherit; }
     }
+
+    /* Connection / save warning, pinned to the top while showing */
+    #saveWarning {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      margin: -20px -20px 10px;
+      padding: 12px 20px;
+      background: #c62828;
+      color: #fff;
+      font-weight: bold;
+      text-align: center;
+    }
+    #saveWarning.show { display: block; }
   </style>
 </head>
 <body>
+  <div id="saveWarning" role="alert"></div>
   <div id="tabs"></div>
   <div id="panels"></div>
 
   <script>
+    // --- Save warning ---
+    const saveWarning = document.getElementById("saveWarning");
+
+    function isConnectionError(err) {
+      const msg = String((err && err.message) || err || "");
+      return !navigator.onLine || /network|connection|HTTP 0|failed to fetch/i.test(msg);
+    }
+
+    function showSaveWarning(err) {
+      saveWarning.textContent = isConnectionError(err)
+        ? "Not connected to internet."
+        : "Not saved: " + ((err && err.message) || err);
+      saveWarning.classList.add("show");
+    }
+
+    function clearSaveWarning() {
+      saveWarning.classList.remove("show");
+    }
+
+    window.addEventListener("offline", () => showSaveWarning(new Error("offline")));
+
     // remember which team tab is active across rebuilds
     if (!document.body.dataset.activeTeam) document.body.dataset.activeTeam = "";
 
@@ -114,7 +151,7 @@
                   <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="2nd" onchange="updateVote('${e.entryId}','2nd',this.checked)"></td>
                   <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="3rd" onchange="updateVote('${e.entryId}','3rd',this.checked)"></td>
                   <td style="text-align:center"><input type="checkbox" class="vote" data-entry="${e.entryId}" data-field="Best of Class" onchange="updateVote('${e.entryId}','Best of Class',this.checked)"></td>
-                  <td style="text-align:center"><select class="class-move" data-entry="${e.entryId}" onchange="moveEntryClass('${e.entryId}', this.value)">${options}</select></td>
+                  <td style="text-align:center"><select class="class-move" data-entry="${e.entryId}" data-current="${e.class}" onchange="moveEntryClass('${e.entryId}', this.value, this)">${options}</select></td>
                 </tr>`;
               });
 
@@ -151,6 +188,7 @@
     // --- Update a vote back to sheet ---
     function updateVote(entryId, column, value) {
       google.script.run.withSuccessHandler(vote => {
+        clearSaveWarning();
         const cb = document.querySelector(
           `input.vote[data-entry="${vote.entryId}"][data-field="${column}"]`
         );
@@ -160,6 +198,13 @@
             cb.checked = serverValue; // only adjust if different
           }
         }
+      }).withFailureHandler(err => {
+        // Not saved: put the box back so the screen matches the sheet
+        const cb = document.querySelector(
+          `input.vote[data-entry="${entryId}"][data-field="${column}"]`
+        );
+        if (cb) cb.checked = !value;
+        showSaveWarning(err);
       }).updateVote(entryId, column, value);
     }
 
@@ -175,7 +220,8 @@
             if (cb) cb.checked = (v[col] === true || v[col] === "TRUE");
           });
         });
-      }).getVotes();
+        clearSaveWarning();
+      }).withFailureHandler(showSaveWarning).getVotes();
     }
 
     // --- Load data on start ---
@@ -188,13 +234,18 @@
     setInterval(syncVotes, 15000); // every 15 seconds
 
     // Move entry to another class (client only lists classes in same trophy group)
-    function moveEntryClass(entryId, newClass) {
+    function moveEntryClass(entryId, newClass, select) {
       if (!newClass) return;
       // update server, then reload data and highlight moved row
       google.script.run.withSuccessHandler(() => {
+        clearSaveWarning();
         google.script.run.withSuccessHandler(data => {
           buildTeamTabs(data, { entryId: entryId });
-        }).getData();
+        }).withFailureHandler(showSaveWarning).getData();
+      }).withFailureHandler(err => {
+        // Not moved: put the dropdown back to the entry's current class
+        if (select) select.value = select.dataset.current;
+        showSaveWarning(err);
       }).updateEntryClass(entryId, newClass);
     }
 

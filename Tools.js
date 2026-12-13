@@ -88,7 +88,7 @@ function generatePlantLabels() {
   const file = DriveApp.getFileById(outputDoc.getId()); // convert to File
   const url = file.getUrl();
   const htmlOutput = HtmlService
-    .createHtmlOutput(`<p><a href="${url}" target="_blank">Open Labels</a></p>`)
+    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Labels</a></p>`)
     .setWidth(300)
     .setHeight(80);
 
@@ -122,7 +122,7 @@ function chooseTemplate() {
     return null;
   }
   
-  const chosen = templates[choiceNum - 1];
+  let chosen = templates[choiceNum - 1];
   
   if (chosen.value === "custom") {
     const customResponse = ui.prompt("Enter your Google Doc template ID:");
@@ -327,7 +327,7 @@ function generateWinnersReport() {
     `<option value="ALL">All Winners</option>`,
     `<option value="BOC">Best of Class Only</option>`,
     ...exhibits.map(e =>
-      `<option value="EXHIBIT::${e.replace(/"/g, "&quot;")}">Exhibit ${e}</option>`
+      `<option value="EXHIBIT::${escapeHtml_(e)}">Exhibit ${escapeHtml_(e)}</option>`
     )
   ].join("");
 
@@ -351,8 +351,8 @@ function generateWinnersReport() {
 
     <script>
       function submit() {
-        document.getElementById("status").innerText =
-          "Generating report…";
+        document.getElementById("status").textContent =
+          "Generating Winners Report…";
 
         google.script.run
           .withSuccessHandler(url => {
@@ -360,8 +360,7 @@ function generateWinnersReport() {
               '✅ ' + '<a href="' + url + '" target="_blank">Open Winners Report</a>';
           })
           .withFailureHandler(err => {
-            document.getElementById("status").innerText =
-              "Error: " + err.message;
+            document.getElementById("status").textContent = '❌ ' + err.message;
           })
           .generateWinnersReportFromSelection(
             document.getElementById("selection").value
@@ -779,7 +778,7 @@ function generateExhibitorReport() {
   if (!fileUrl) return;
 
   const htmlOutput = HtmlService.createHtmlOutput(
-    `<p><a href="${fileUrl}" target="_blank">Open Exhibitor Report</a></p>`
+    `<p>✅ <a href="${fileUrl}" target="_blank">Open Exhibitor Report</a></p>`
   )
     .setWidth(300)
     .setHeight(80);
@@ -947,7 +946,7 @@ function generateEntryTally() {
   file.moveTo(getOutputFolder_());
   const url = file.getUrl();
   const htmlOutput = HtmlService
-    .createHtmlOutput(`<p><a href="${url}" target="_blank">${url}</a></p>`)
+    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Class and Trophy Group Report</a></p>`)
     .setWidth(300)
     .setHeight(80);
   
@@ -955,15 +954,11 @@ function generateEntryTally() {
 }
 
 function generateJudgingSheet(selectedClassOrList) {
-  const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const regSheet = ss.getSheetByName("Orchid Registration");
   const classSheet = ss.getSheetByName("Classes");
 
-  if (!selectedClassOrList) {
-    ui.alert("No class selected.");
-    return [];
-  }
+  if (!selectedClassOrList) return [];
 
   // Normalize to array for unified handling
   const classList = Array.isArray(selectedClassOrList) ? selectedClassOrList : [selectedClassOrList];
@@ -1036,19 +1031,9 @@ function generateJudgingSheet(selectedClassOrList) {
     newDoc.saveAndClose();
 
     createdDocIds.push(newDoc.getId());
-    const file = DriveApp.getFileById(newDoc.getId()); // convert to File
-    // If only one document created, display clickable link
-    // if (classList.length === 1) {
-    //  const url = file.getUrl();
-    //  const htmlOutput = HtmlService
-    //    .createHtmlOutput(`<p><a href="${url}" target="_blank">Open Judging Sheet for Class ${selectedClass}</a></p>`)
-    //    .setWidth(300)
-    //    .setHeight(80);
-    //  ui.showModalDialog(htmlOutput, 'Judging Sheet Ready');
-    // }
   });
   // Return all created doc IDs
-    return createdDocIds;
+  return createdDocIds;
 }
 
 function chooseExhibitModal() {
@@ -1094,7 +1079,7 @@ function chooseExhibitModal() {
     </style>
     <label for="exhibitSelect">Choose an Exhibit:</label><br/>
     <select id="exhibitSelect" style="width: 100%; margin-top: 10px; font-size: 18px; padding: 5px;">
-      ${options.map(opt => `<option value="${opt.exhibit}">${opt.exhibit} - ${opt.owner}</option>`).join('')}
+      ${options.map(opt => `<option value="${escapeHtml_(opt.exhibit)}">${escapeHtml_(opt.exhibit)} - ${escapeHtml_(opt.owner)}</option>`).join('')}
     </select>
     <br/><br/>
     <button onclick="submit()">Generate Exhibit Report</button>
@@ -1105,16 +1090,17 @@ function chooseExhibitModal() {
       function submit() {
         const val = document.getElementById('exhibitSelect').value;
         const resultDiv = document.getElementById('result');
-        resultDiv.innerHTML = "Generating Exhibit Report...";
+        resultDiv.textContent = "Generating Exhibit Report…";
         google.script.run
           .withSuccessHandler(url => {
             if (url) {
-              resultDiv.innerHTML = '✅ Exhibit Report Ready: <a href="' + url + '" target="_blank">Open Document</a>';
+              resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Exhibit Report</a>';
             } else {
-              resultDiv.innerHTML = "No document was created.";
+              resultDiv.textContent = '❌ No document was created.';
             }
           })
-          .generateExhibitReport(val);  // <-- calls your function that builds the Doc
+          .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
+          .generateExhibitReport(val);
       }
     </script>
   `).setWidth(420).setHeight(240);
@@ -1166,7 +1152,7 @@ function chooseClassModal() {
     </style>
     <label for="classSelect">Choose a Class:</label><br/>
     <select id="classSelect" style="width: 100%; margin-top: 10px; font-size: 18px; padding: 5px;">
-      ${options.map(opt => `<option value="${opt.classCode}">${opt.classCode} - ${opt.description}</option>`).join('')}
+      ${options.map(opt => `<option value="${escapeHtml_(opt.classCode)}">${escapeHtml_(opt.classCode)} - ${escapeHtml_(opt.description)}</option>`).join('')}
     </select>
     <br/><br/>
     <button onclick="submit()">Generate Sheets</button>
@@ -1177,18 +1163,20 @@ function chooseClassModal() {
       function submit() {
         const val = document.getElementById('classSelect').value;
         const resultDiv = document.getElementById('result');
-        resultDiv.innerHTML = "Generating Judging Sheet...";
+        resultDiv.textContent = "Generating Judging Sheet…";
 
         google.script.run
           .withSuccessHandler(docIds => {
             if (!docIds || docIds.length === 0) {
-              resultDiv.innerHTML = "No documents were created.";
+              resultDiv.textContent = '❌ No document was created.';
             } else {
               // Build clickable links from the returned IDs
-              const links = docIds.map(id => '<a href="https://docs.google.com/document/d/' + id + '/edit" target="_blank">Open Document</a>').join('<br/>');
-              resultDiv.innerHTML = '✅ Judging Sheet Ready: ' + links;
+              resultDiv.innerHTML = docIds.map(id =>
+                '✅ ' + '<a href="https://docs.google.com/document/d/' + id + '/edit" target="_blank">Open Judging Sheet</a>'
+              ).join('<br/>');
             }
           })
+          .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
           .generateJudgingSheet(val);
       }
     </script>
@@ -1254,7 +1242,7 @@ function chooseTrophyGroupModal() {
     </style>
     <label for="tgSelect">Choose a Trophy Group:</label><br/>
     <select id="tgSelect" style="width: 100%; margin-top: 10px; font-size: 16px; padding: 5px;">
-      ${trophyGroupOptions.map(tgObj => `<option value="${tgObj.group}">${tgObj.group} - ${tgObj.description}</option>`).join('')}
+      ${trophyGroupOptions.map(tgObj => `<option value="${escapeHtml_(tgObj.group)}">${escapeHtml_(tgObj.group)} - ${escapeHtml_(tgObj.description)}</option>`).join('')}
     </select>
     <br/><br/>
     <button onclick="submit()">Generate Sheets</button>
@@ -1265,15 +1253,16 @@ function chooseTrophyGroupModal() {
       function submit() {
         const val = document.getElementById('tgSelect').value;
         const resultDiv = document.getElementById('result');
-        resultDiv.innerHTML = "Generating judging sheets...";
+        resultDiv.textContent = "Generating Judging Sheets…";
         google.script.run
           .withSuccessHandler(url => {
             if (url) {
-              resultDiv.innerHTML = '✅ Judging Sheets Ready: <a href="' + url + '" target="_blank">Open Document</a>';
+              resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Trophy Group Judging Sheets</a>';
             } else {
-              resultDiv.innerHTML = "No documents were created.";
+              resultDiv.textContent = '❌ No document was created.';
             }
           })
+          .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
           .runTrophyGroup(val);
       }
     </script>
@@ -1321,7 +1310,7 @@ function chooseTeamModal() {
     </style>
     <label for="teamSelect">Choose a Team:</label><br/>
     <select id="teamSelect" style="width: 100%; margin-top: 10px; font-size: 16px; padding: 5px;">
-      ${teams.map(t => `<option value="${t.id}">${t.id} - ${t.name}</option>`).join('')}
+      ${teams.map(t => `<option value="${escapeHtml_(t.id)}">${escapeHtml_(t.id)} - ${escapeHtml_(t.name)}</option>`).join('')}
     </select>
     <br/><br/>
     <button onclick="submit()">Generate Sheets</button>
@@ -1332,15 +1321,16 @@ function chooseTeamModal() {
       function submit() {
         const val = document.getElementById('teamSelect').value;
         const resultDiv = document.getElementById('result');
-        resultDiv.innerHTML = "Generating judging sheets...";
+        resultDiv.textContent = "Generating Judging Sheets…";
         google.script.run
           .withSuccessHandler(url => {
             if (url) {
-              resultDiv.innerHTML = '✅ Judging Sheets Ready: <a href="' + url + '" target="_blank">Open Document</a>';
+              resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Team Judging Sheets</a>';
             } else {
-              resultDiv.innerHTML = "No documents were created.";
+              resultDiv.textContent = '❌ No document was created.';
             }
           })
+          .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
           .runSheetsForTeam(val);
       }
     </script>
@@ -1367,38 +1357,28 @@ function runSheetsForTeam(teamId) {
              .filter(Boolean)
   )];
 
-  if (trophyGroups.length === 0) return null;
+  // One merged doc per trophy group, then merge those into one doc for the team
+  const groupDocIds = trophyGroups.map(buildTrophyGroupDoc_).filter(Boolean);
+  const mergedDocId = mergeDocsWithPageBreaks(groupDocIds);
+  trashFiles_(groupDocIds); // intermediate per-trophy-group docs
+  if (!mergedDocId) return null;
 
-  // Generate docs for each trophy group using your existing function
-  const docUrls = [];
-  const docIds = [];
-
-  trophyGroups.forEach(tg => {
-    const url = runTrophyGroup(tg);   // already merges classes in the group
-    if (url) {
-      docUrls.push(url);
-      const id = url.match(/[-\w]{25,}/); // extract docId from url
-      if (id) docIds.push(id[0]);
-    }
-  });
-
-  if (docIds.length === 0) return null;
-
-  // Merge all trophy group docs into one
-  const mergedDocId = mergeDocsWithPageBreaks(docIds);
-  if (mergedDocId) {
-    const mergedFile = DriveApp.getFileById(mergedDocId);
-
-    // Rename with team label
-    mergedFile.setName(`Judging Sheets - Team ${teamId}`);
-
-
-    return mergedFile.getUrl();
-  }
+  const mergedFile = DriveApp.getFileById(mergedDocId);
+  mergedFile.setName(`Judging Sheets - Team ${teamId}`);
+  return mergedFile.getUrl();
 }
 
 function runTrophyGroup(trophyGroup) {
-  const ui = SpreadsheetApp.getUi();
+  const docId = buildTrophyGroupDoc_(trophyGroup);
+  return docId ? DriveApp.getFileById(docId).getUrl() : null;
+}
+
+/**
+ * Builds one judging-sheet doc for a trophy group (every class in the group, merged with
+ * page breaks) and returns its ID, or null if the group has no classes with entries.
+ * The per-class docs it merges are trashed. No UI calls: this runs from menus and web pages.
+ */
+function buildTrophyGroupDoc_(trophyGroup) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const classSheet = ss.getSheetByName("Classes");
   const data = classSheet.getDataRange().getValues();
@@ -1417,38 +1397,32 @@ function runTrophyGroup(trophyGroup) {
     .map(row => row[classColIndex])
     .filter(Boolean);
 
-  if (groupClasses.length === 0) {
-    ui.alert(`No classes found for Trophy Group "${trophyGroup}".`);
-    return null;
-  }
+  if (groupClasses.length === 0) return null;
 
-  // Generate judging sheets for all classes in the group
-  const docIds = generateJudgingSheet(groupClasses);
+  // Generate judging sheets for all classes in the group, merge them, drop the per-class docs
+  const classDocIds = generateJudgingSheet(groupClasses);
+  const mergedDocId = mergeDocsWithPageBreaks(classDocIds);
+  trashFiles_(classDocIds);
+  if (!mergedDocId) return null;
 
-  // Merge them into a single document
-  const mergedDocId = mergeDocsWithPageBreaks(docIds);
+  DriveApp.getFileById(mergedDocId).setName(`Judging Sheet - Trophy Group ${trophyGroup}`);
+  return mergedDocId;
+}
 
-  if (mergedDocId) {
-    const mergedFile = DriveApp.getFileById(mergedDocId);
-    // ---- Rename the document ----
-    mergedFile.setName(`Judging Sheet - Trophy Group ${trophyGroup}`);
-    const url = mergedFile.getUrl();
-    return url;
-  }
+/** Moves the given Drive files to the trash. */
+function trashFiles_(ids) {
+  ids.forEach(id => DriveApp.getFileById(id).setTrashed(true));
 }
 
 function mergeDocsWithPageBreaks(docIds) {
+  if (!docIds || docIds.length === 0) return null;
   const templateDoc = DriveApp.getFileById("1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0"); // Judging Sheet Template for Page Margins
   const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged", getOutputFolder_());
   // Open the new copy as a Document
   const mergedDoc = DocumentApp.openById(mergedDocFile.getId());
   const mergedBody = mergedDoc.getBody();
 
-  // Clear old content except headers/footers
-  // while (mergedBody.getNumChildren() > 0) {
-  //  mergedBody.removeChild(mergedBody.getChild(0));
-  // }
-  mergedBody.clear();
+  mergedBody.clear(); // keep the template's margins, headers and footers
 
   docIds.forEach((id, index) => {
     const srcDoc = DocumentApp.openById(id);
@@ -1590,7 +1564,7 @@ function generateTeamReport() {
   Logger.log("Report created: " + url);
   
   const htmlOutput = HtmlService
-    .createHtmlOutput(`<p><a href="${url}" target="_blank">Open Judging Team Assignments</a></p>`)
+    .createHtmlOutput(`<p>✅ <a href="${url}" target="_blank">Open Judging Team Report</a></p>`)
     .setWidth(300)
     .setHeight(80);
 

@@ -55,16 +55,16 @@ Move the library into a **standalone script project** instead of keeping it boun
 ## Bugs to fix
 
 - [x] **`Tools.js`: top-level `const folder = DriveApp.getFolderById(...)`** runs on every execution, including simple `onOpen`, which can't use DriveApp. Replace with a lazy `getOutputFolder_()` that reads Settings; then delete `createOnOpenTrigger` / `installableOnOpen`.
-- [ ] **`chooseTemplate`:** `chosen` is `const` but reassigned in the custom-template fallback paths, which throws a TypeError.
-- [ ] **`uploadFile`:** `Drive.Files.copy` is passed `title`, but the Drive v3 service uses `name`.
-- [ ] **`uploadFile`:** `rowsAdded` accumulates across tabs, so `startRow` is wrong when more than one tab matches.
-- [ ] **`uploadFile`:** `appendRow` in a loop is slow; batch with `setValues`.
-- [ ] **`runTrophyGroup` uses `ui.alert`,** which throws when called from a web page (Kanban). Worker functions should return or throw; only menu wrappers touch `getUi()`.
-- [ ] **Judging sheets leave intermediate docs:** per-class docs (`generateJudgingSheet`) and per-trophy-group docs (inside `runSheetsForTeam`) are never trashed after merging.
-- [ ] **`updateCount`:** `getRange(2, col, lastRow - 1)` throws on a header-only sheet.
-- [ ] **`updateCount`:** no `LockService`, so concurrent edits can get duplicate IDs.
-- [ ] **`updateCount`:** `onChange` only runs with an installable trigger, and would double-count alongside `onEdit`.
-- [ ] **Modal dialogs inject sheet values into HTML unescaped** (`value="${opt.exhibit}"`); quotes or `<` break the dropdown.
+- [x] **`chooseTemplate`:** `chosen` is `const` but reassigned in the custom-template fallback paths, which throws a TypeError.
+- [x] **`uploadFile`:** `Drive.Files.copy` is passed `title`, but the Drive v3 service uses `name`.
+- [x] **`uploadFile`:** `rowsAdded` accumulates across tabs, so `startRow` is wrong when more than one tab matches.
+- [x] **`uploadFile`:** `appendRow` in a loop is slow; batch with `setValues`.
+- [x] **`runTrophyGroup` uses `ui.alert`,** which throws when called from a web page (Kanban). Worker functions should return or throw; only menu wrappers touch `getUi()`.
+- [x] **Judging sheets leave intermediate docs:** per-class docs (`generateJudgingSheet`) and per-trophy-group docs (inside `runSheetsForTeam`) are never trashed after merging.
+- [x] **`updateCount`:** `getRange(2, col, lastRow - 1)` throws on a header-only sheet.
+- [x] **`updateCount`:** no `LockService`, so concurrent edits can get duplicate IDs.
+- [x] **`updateCount`:** `onChange` only runs with an installable trigger, and would double-count alongside `onEdit`.
+- [x] **Modal dialogs inject sheet values into HTML unescaped** (`value="${opt.exhibit}"`); quotes or `<` break the dropdown.
 
 ## Cleanup
 

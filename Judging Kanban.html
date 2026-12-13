@@ -117,6 +117,86 @@
         margin-top: 8px;
         text-align: center;
       }
+
+      /* Layout toggle button */
+      #layoutBtn {
+        padding: 10px 16px;
+        font-size: 16px;
+        background: #fff;
+        color: #333;
+        border: 1px solid #aaa;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #layoutBtn:hover {
+        background: #eee;
+      }
+
+      /* Vertical layout: teams stacked as full-width rows, cards wrap across the row */
+      .board.vertical {
+        flex-direction: column;
+        overflow-x: visible;
+      }
+      .board.vertical .team-column {
+        flex: none;
+      }
+      .board.vertical .team-column.unassigned {
+        order: -1; /* keep the unassigned pool at the top, above the teams */
+      }
+      .board.vertical .team-footer {
+        text-align: left;
+      }
+      .board.vertical .dropzone {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+        min-height: 60px;
+      }
+      .board.vertical .trophy-card {
+        flex: 1 1 220px;
+        max-width: 340px;
+        margin: 0;
+      }
+
+      /* Tap to select a card, then tap a team */
+      .trophy-card.selected {
+        border: 2px solid #4a90e2;
+        background: #eaf2fd;
+        box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.3);
+      }
+      .board.selecting .team-column:not(.has-selected) {
+        border: 2px dashed #4a90e2;
+        cursor: pointer;
+      }
+      #selectionHint {
+        display: none;
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 900;
+        max-width: calc(100% - 32px);
+        padding: 10px 14px;
+        background: #333;
+        color: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        align-items: center;
+        gap: 12px;
+      }
+      #selectionHint.show {
+        display: flex;
+      }
+      #selectionCancel {
+        padding: 6px 12px;
+        font-size: 14px;
+        background: #fff;
+        color: #333;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
     </style>
   </head>
 
@@ -124,6 +204,7 @@
     <!-- Generate report button -->
     <div style="display: flex; align-items: center; gap: 12px;">
       <button id="reportBtn">Generate Team Report</button>
+      <button id="layoutBtn" type="button"></button>
       <span>Total Entries: <span id="entryTotal" style="font-weight:bold;"></span></span>
     </div>
     <!-- Spinner overlay -->
@@ -136,6 +217,12 @@
 
     <!-- Kanban board -->
     <div class="board" id="board"></div>
+
+    <!-- Shown while a card is selected for tap-to-move -->
+    <div id="selectionHint" role="status">
+      <span id="selectionText"></span>
+      <button id="selectionCancel" type="button">Cancel</button>
+    </div>
 
     <script>
       const reportBtn = document.getElementById("reportBtn");
@@ -161,17 +248,108 @@
           .generateTeamReport();
       });
 
+      // Horizontal / vertical layout toggle (remembered per device)
+      const layoutBtn = document.getElementById("layoutBtn");
+      const boardEl = document.getElementById("board");
+      const LAYOUT_KEY = "kanbanLayout";
+
+      function applyLayout(layout) {
+        const vertical = layout === "vertical";
+        boardEl.classList.toggle("vertical", vertical);
+        layoutBtn.textContent = vertical ? "Switch to Horizontal" : "Switch to Vertical";
+        try { localStorage.setItem(LAYOUT_KEY, layout); } catch (e) {}
+      }
+
+      let savedLayout = "horizontal";
+      try { savedLayout = localStorage.getItem(LAYOUT_KEY) || "horizontal"; } catch (e) {}
+      applyLayout(savedLayout);
+
+      layoutBtn.addEventListener("click", () => {
+        applyLayout(boardEl.classList.contains("vertical") ? "horizontal" : "vertical");
+      });
+
+      // Move a trophy group to a team (teamId "" = Unassigned). Used by drag-drop and tap-to-move.
+      function assignGroup(tg, teamId, dropzone) {
+        if (!tg) return;
+
+        const tempCard = document.createElement("div");
+        tempCard.className = "trophy-card pending";
+        tempCard.innerText = `Assigning ${tg}...`;
+        dropzone.insertBefore(tempCard, dropzone.firstChild);
+
+        google.script.run
+          .withSuccessHandler(data => {
+            renderBoard(data);
+          })
+          .withFailureHandler(err => {
+            tempCard.remove();
+            alert("Error: " + err.message);
+          })
+          .assignTrophyGroupToTeam(tg, teamId || "");
+      }
+
+      // Tap-to-move: tap a card to select it, then tap a team to move it there.
+      const selectionHint = document.getElementById("selectionHint");
+      const selectionText = document.getElementById("selectionText");
+      let selected = null; // { card, trophyGroup }
+
+      function selectCard(card) {
+        clearSelection();
+        selected = { card, trophyGroup: card.dataset.trophyGroup };
+        card.classList.add("selected");
+        card.closest(".team-column").classList.add("has-selected");
+        boardEl.classList.add("selecting");
+        selectionText.textContent = `${selected.trophyGroup} selected. Tap a team to move it.`;
+        selectionHint.classList.add("show");
+      }
+
+      function clearSelection() {
+        if (selected) {
+          selected.card.classList.remove("selected");
+          const col = selected.card.closest(".team-column");
+          if (col) col.classList.remove("has-selected");
+        }
+        selected = null;
+        boardEl.classList.remove("selecting");
+        selectionHint.classList.remove("show");
+      }
+
+      document.getElementById("selectionCancel").addEventListener("click", clearSelection);
+
+      boardEl.addEventListener("click", e => {
+        const col = e.target.closest(".team-column");
+        if (!col) return;
+        const card = e.target.closest(".trophy-card:not(.pending)");
+
+        // A card is selected and a different team was tapped: move it there.
+        if (selected && !col.classList.contains("has-selected")) {
+          const tg = selected.trophyGroup;
+          clearSelection();
+          assignGroup(tg, col.dataset.teamId, col.querySelector(".dropzone"));
+          return;
+        }
+
+        // Otherwise, tapping a card selects it (or deselects it if already selected).
+        if (card) {
+          if (selected && selected.card === card) clearSelection();
+          else selectCard(card);
+        } else {
+          clearSelection();
+        }
+      });
+
       showSpinner();
       let appData = {};
 
       function renderBoard(data) {
         appData = data;
+        clearSelection(); // cards are about to be rebuilt
         const board = document.getElementById("board");
         board.innerHTML = "";
 
         const renderColumn = (teamId, teamName) => {
           const col = document.createElement("div");
-          col.className = "team-column";
+          col.className = teamId ? "team-column" : "team-column unassigned";
           col.dataset.teamId = teamId || "";
 
           const header = document.createElement("div");
@@ -190,26 +368,8 @@
           dropzone.addEventListener("drop", e => {
             e.preventDefault();
             dropzone.classList.remove("drag-over");
-            const tg = e.dataTransfer.getData("text/plain");
-
-            const tempCard = document.createElement("div");
-            tempCard.className = "trophy-card pending";
-            tempCard.innerText = `Assigning ${tg}...`;
-
-            if (dropzone.firstChild) {
-              dropzone.insertBefore(tempCard, dropzone.firstChild);
-            } else {
-              dropzone.appendChild(tempCard);
-            }
-
-            google.script.run
-              .withSuccessHandler(data => {
-                renderBoard(data);
-              })
-              .withFailureHandler(err => {
-                alert("Error: " + err.message);
-              })
-              .assignTrophyGroupToTeam(tg, teamId || "");
+            clearSelection();
+            assignGroup(e.dataTransfer.getData("text/plain"), teamId, dropzone);
           });
 
           const assignedClasses = data.trophyGroups
@@ -239,6 +399,7 @@
         const card = document.createElement("div");
         card.className = "trophy-card";
         card.draggable = true;
+        card.dataset.trophyGroup = group.trophyGroup;
 
         card.addEventListener("dragstart", e => {
           e.dataTransfer.setData("text/plain", group.trophyGroup);

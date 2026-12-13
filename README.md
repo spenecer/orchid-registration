@@ -26,9 +26,19 @@ The deployed web app serves one page per `page` URL parameter:
 ### Naming rules
 
 - **Columns are matched by header name, not position.** Columns may be reordered or resized, but header names must not be changed.
-- **Required tab names are fixed** in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`.
+- **Required tab names are fixed** in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`. The Google Sheet also has a hidden `Settings` tab created by **Setup**; don't rename or delete it.
 - **Society/show schedule tabs** store each society's classes, trophy groups, and special awards. They can have any name that doesn't start with a required tab name. By convention, put the society or show name first, then the type: `AOS Classes`, `AOS Trophy Group`, `AOS Special Awards`. **Setup Show** finds societies by tabs ending in ` Classes`.
 - **The Special Awards tab must always include `Pulled for AOS Judging`**, spelled exactly like that, including in every society's Special Awards storage tab. The Special Awards page and its code look for this exact text.
+
+## First-time setup
+
+On a new copy of the Google Sheet, the **🏷 Orchid Tools** menu shows only **Setup**. Run it once. It:
+
+- creates a `<sheet name> Output` folder next to the spreadsheet, with **Reports**, **Judging Sheets**, and **Labels** subfolders for generated documents;
+- asks for the show's Google Site URL (used by **Go to Website**);
+- saves these in the hidden `Settings` tab, then shows the full menu.
+
+Setup can be run again at any time (it's at the bottom of the menu) to change the Site URL or recreate a missing folder.
 
 ## Show workflow
 

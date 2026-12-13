@@ -54,7 +54,7 @@ Move the library into a **standalone script project** instead of keeping it boun
 
 ## Bugs to fix
 
-- [ ] **`Tools.js`: top-level `const folder = DriveApp.getFolderById(...)`** runs on every execution, including simple `onOpen`, which can't use DriveApp. Replace with a lazy `getOutputFolder_()` that reads Settings; then delete `createOnOpenTrigger` / `installableOnOpen`.
+- [x] **`Tools.js`: top-level `const folder = DriveApp.getFolderById(...)`** runs on every execution, including simple `onOpen`, which can't use DriveApp. Replace with a lazy `getOutputFolder_()` that reads Settings; then delete `createOnOpenTrigger` / `installableOnOpen`.
 - [ ] **`chooseTemplate`:** `chosen` is `const` but reassigned in the custom-template fallback paths, which throws a TypeError.
 - [ ] **`uploadFile`:** `Drive.Files.copy` is passed `title`, but the Drive v3 service uses `name`.
 - [ ] **`uploadFile`:** `rowsAdded` accumulates across tabs, so `startRow` is wrong when more than one tab matches.

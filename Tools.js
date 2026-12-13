@@ -1,6 +1,14 @@
 function onOpen(e) {
   const ui = SpreadsheetApp.getUi();
-  ui.createMenu("🏷 Orchid Tools")
+  const menu = ui.createMenu("🏷 Orchid Tools");
+
+  // A fresh copy (or a sheet that was never set up) only gets Setup.
+  if (!isSetUp_()) {
+    menu.addItem("Setup", "setup").addToUi();
+    return;
+  }
+
+  menu
     .addItem("Generate Labels", "generatePlantLabels")
     .addItem("Judging Sheet by Class", "chooseClassModal")
     .addItem("Judging Sheet by Trophy Group", "chooseTrophyGroupModal")
@@ -13,26 +21,9 @@ function onOpen(e) {
     .addItem("Clear Last Show", "resetJudgingData")
     .addItem("Setup Show", "selectSocietyShow")
     .addItem("Go to Website", "launchFrontEnd")
+    .addSeparator()
+    .addItem("Setup", "setup")
     .addToUi();
-}
-
-function createOnOpenTrigger() {
-  ScriptApp.newTrigger("onOpen")
-    .forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet())
-    .onOpen()
-    .create();
-}
-
-// ID of the folder where you want the file
-const FOLDER_ID = "1KCedEdO6VXe7PUIHN2besWhTYObC6spt"; 
-const folder = DriveApp.getFolderById(FOLDER_ID);
-
-function installableOnOpen(e) {
-  // This is allowed to use DriveApp
-  // ID of the folder where you want the file
-  const FOLDER_ID = "1KCedEdO6VXe7PUIHN2besWhTYObC6spt"; 
-  const folder = DriveApp.getFolderById(FOLDER_ID);
-  Logger.log("Opened sheet, found folder: " + folder.getName());
 }
 
 function generatePlantLabels() {
@@ -95,7 +86,7 @@ function generatePlantLabels() {
 
   outputDoc.saveAndClose();
   const file = DriveApp.getFileById(outputDoc.getId()); // convert to File
-  folder.addFile(file);
+  getOutputFolder_("labels").addFile(file);
 
   // (Optional) Remove from root My Drive
   DriveApp.getRootFolder().removeFile(file);
@@ -537,7 +528,7 @@ function generateWinnersReportFromSelection(selection) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  folder.addFile(file);
+  getOutputFolder_("reports").addFile(file);
   DriveApp.getRootFolder().removeFile(file);
 
   return file.getUrl();
@@ -690,7 +681,7 @@ function buildAndCreateReport(options) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  folder.addFile(file);
+  getOutputFolder_("reports").addFile(file);
   DriveApp.getRootFolder().removeFile(file);
 
   return file.getUrl();
@@ -959,7 +950,7 @@ function generateEntryTally() {
 
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  folder.addFile(file);
+  getOutputFolder_("reports").addFile(file);
   DriveApp.getRootFolder().removeFile(file);
   const url = file.getUrl();
   const htmlOutput = HtmlService
@@ -1052,9 +1043,9 @@ function generateJudgingSheet(selectedClassOrList) {
     newDoc.saveAndClose();
 
     createdDocIds.push(newDoc.getId());
-    // If you want to move to a specific folder, define folder var and add file, e.g.:
+    // Move into the judging sheets folder
     const file = DriveApp.getFileById(newDoc.getId()); // convert to File
-    folder.addFile(file);
+    getOutputFolder_("judging").addFile(file);
 
     // (Optional) Remove from root My Drive
     DriveApp.getRootFolder().removeFile(file);
@@ -1413,8 +1404,8 @@ function runSheetsForTeam(teamId) {
     // Rename with team label
     mergedFile.setName(`Judging Sheets - Team ${teamId}`);
 
-    // Move into global folder
-    folder.addFile(mergedFile);
+    // Move into the judging sheets folder
+    getOutputFolder_("judging").addFile(mergedFile);
     DriveApp.getRootFolder().removeFile(mergedFile); // optional cleanup
 
     return mergedFile.getUrl();
@@ -1457,7 +1448,7 @@ function runTrophyGroup(trophyGroup) {
     // ---- Rename the document ----
     mergedFile.setName(`Judging Sheet - Trophy Group ${trophyGroup}`);
     // ---- Move to folder ----
-    folder.addFile(mergedFile); // folder is a global
+    getOutputFolder_("judging").addFile(mergedFile);
     
     DriveApp.getRootFolder().removeFile(mergedFile); // Remove from root (optional)
     const url = mergedFile.getUrl();
@@ -1613,7 +1604,7 @@ function generateTeamReport() {
   // Save and log link
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  folder.addFile(file);
+  getOutputFolder_("reports").addFile(file);
   DriveApp.getRootFolder().removeFile(file);
   const url = file.getUrl();
   Logger.log("Report created: " + url);
@@ -1640,11 +1631,15 @@ function generateTeamReport() {
 }
 
 function launchFrontEnd() {
-  const url = 'https://sites.google.com/view/orchid-show-app/ribbon-judging';
+  const url = getSetting_("siteUrl");
+  if (!url) {
+    SpreadsheetApp.getUi().alert("No website is set. Run Orchid Tools > Setup and enter the Google Site URL.");
+    return;
+  }
 
   const html = HtmlService.createHtmlOutput(`
     <script>
-      window.open('${url}', '_blank');
+      window.open(${JSON.stringify(url)}, '_blank');
       google.script.host.close();
     </script>
   `)

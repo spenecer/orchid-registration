@@ -26,119 +26,150 @@ function onOpen(e) {
     .addToUi();
 }
 
+/**
+ * Built-in label templates: Google Docs in the Content folder.
+ * Any other Google Doc in that folder whose name contains "Label" is also offered (see README).
+ */
+const LABEL_TEMPLATES = [
+  { name: "IOS 2 columns", id: "1WjYX0rVgWZ0alrrhTESbL3dAtK5mUhnpZnZJAEBfjlc" },
+  { name: "Avery 5390 (2 columns x 4 rows), 2-1/4 x 3-1/2", id: "1eeFsxAahqFTsgqmOwL8iUOdb3SURagqPNZvQ2YifBOM" },
+  { name: "Avery 5911 (2 columns x 5 rows), 2 x 3.5", id: "1_hkqXzQr54S_X1o3YqbRJpLSs1UNFOlhg9EMW4SBSKo" },
+  { name: "Avery 8371 (2 columns x 5 rows), 2 x 3.5", id: "1Yn9ZyCES_QYnzrVYuhY0tL6LOvgI1u2iwhXwSFca8sU" },
+];
+
+/**
+ * Menu: Generate Labels. Asks for the rows (selection or typed range), then shows a dialog
+ * with a template dropdown; the dialog calls generateLabels().
+ */
 function generatePlantLabels() {
   const ui = SpreadsheetApp.getUi();
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Orchid Registration");
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS.REG);
 
   // Get the range either by user selection or typed input
   const range = getRangeFromUserOrSelection(sheet, ui);
   if (!range) return; // user cancelled or invalid input
 
-  // Filter to visible rows ONLY
-  const data = filterRangeToVisibleRows(range);
-  if (data.length === 0) {
+  if (filterRangeToVisibleRows(range).length === 0) {
     ui.alert("No visible rows selected.");
     return;
   }
-  const headers = sheet.getRange(1, 1, 1, data[0].length).getValues()[0];
+
+  const a1 = range.getA1Notation();
+  const templates = listLabelTemplates_();
+
+  const html = HtmlService.createHtmlOutput(`
+    <style>
+      select, button { font-size: 14px; padding: 6px; }
+      body { font-family: Arial, sans-serif; padding: 15px; }
+    </style>
+    <label for="templateSelect">Choose a Label Template:</label><br/>
+    <select id="templateSelect" style="width: 100%; margin-top: 10px; font-size: 16px; padding: 5px;">
+      ${templates.map(t => `<option value="${escapeHtml_(t.id)}">${escapeHtml_(t.name)}</option>`).join('')}
+    </select>
+    <br/><br/>
+    <button onclick="submit()">Generate Labels</button>
+    <button onclick="google.script.host.close()">Cancel</button>
+    <br/><br/>
+    <div id="result"></div>
+    <script>
+      function submit() {
+        const val = document.getElementById('templateSelect').value;
+        const resultDiv = document.getElementById('result');
+        resultDiv.textContent = "Generating Labels…";
+        google.script.run
+          .withSuccessHandler(url => {
+            if (url) {
+              resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Labels</a>';
+            } else {
+              resultDiv.textContent = '❌ No document was created.';
+            }
+          })
+          .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
+          .generateLabels(val, ${JSON.stringify(a1)});
+      }
+    </script>
+  `).setWidth(440).setHeight(260);
+
+  ui.showModalDialog(html, "Generate Labels");
+}
+
+/**
+ * Label templates for the dropdown: the built-ins, then any Google Doc in the same Drive folder as
+ * the built-ins (Content) whose name contains "Label", by name. If that folder can't be read,
+ * only the built-ins are offered.
+ */
+function listLabelTemplates_() {
+  const templates = LABEL_TEMPLATES.slice();
+  const builtInIds = new Set(LABEL_TEMPLATES.map(t => t.id));
+  try {
+    const parents = DriveApp.getFileById(LABEL_TEMPLATES[0].id).getParents();
+    if (parents.hasNext()) {
+      const custom = [];
+      const files = parents.next().getFilesByType(MimeType.GOOGLE_DOCS);
+      while (files.hasNext()) {
+        const f = files.next();
+        if (!builtInIds.has(f.getId()) && !f.isTrashed() && /label/i.test(f.getName())) {
+          custom.push({ name: f.getName(), id: f.getId() });
+        }
+      }
+      custom.sort((a, b) => a.name.localeCompare(b.name));
+      templates.push(...custom);
+    }
+  } catch (e) {
+    // No access to the Content folder: built-ins only.
+  }
+  return templates;
+}
+
+/**
+ * Builds the labels doc from a template for the visible rows of a1Notation on Orchid Registration.
+ * Called from the Generate Labels dialog; returns the doc URL.
+ */
+function generateLabels(templateId, a1Notation) {
+  if (!listLabelTemplates_().some(t => t.id === templateId)) {
+    throw new Error("That label template is not available.");
+  }
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS.REG);
+  const range = sheet.getRange(a1Notation);
+
+  // Filter to visible rows ONLY
+  const data = filterRangeToVisibleRows(range);
+  if (data.length === 0) throw new Error("No visible rows selected.");
+
+  // Headers for the selected columns (the selection may not start in column A)
+  const headers = sheet.getRange(1, range.getColumn(), 1, range.getNumColumns())
+    .getValues()[0]
+    .map(h => String(h).trim());
   const col = (name) => headers.indexOf(name);
-  
-  // const TEMPLATE_DOC_ID = "1WjYX0rVgWZ0alrrhTESbL3dAtK5mUhnpZnZJAEBfjlc";  
-  
-  // STEP 1 — Make a copy of the template so all formatting/tables/images are preserved
-  const templateFile = chooseTemplate();
-  if (!templateFile) return;
-  // const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-  const outputFile = templateFile.makeCopy("Entry Labels", getOutputFolder_());
+
+  // Make a copy of the template so all formatting/tables/images are preserved
+  const outputFile = DriveApp.getFileById(templateId).makeCopy("Entry Labels", getOutputFolder_());
   const outputDoc = DocumentApp.openById(outputFile.getId());
   const body = outputDoc.getBody();
 
   const table = body.getTables()[0];
+  if (!table) throw new Error("The label template has no table.");
   const templateRow = table.getRow(0).copy();
 
-  // Remove all rows except the header (if any)
+  // Remove all rows except the first
   while (table.getNumRows() > 1) {
     table.removeRow(1);
   }
 
   // Loop through data, two entries per row
   for (let i = 0, rowIndex = 0; i < data.length; i += 2, rowIndex++) {
-    if (rowIndex === 0) {
-      // First row uses existing template row
-      replaceTextInCell(table.getRow(0).getCell(0), data[i], col, headers);
-      if (i + 1 < data.length) {
-        replaceTextInCell(table.getRow(0).getCell(1), data[i + 1], col, headers);
-      } else {
-        clearCellContent(table.getRow(0).getCell(1));
-      }
+    const row = rowIndex === 0 ? table.getRow(0) : templateRow.copy();
+    replaceTextInCell(row.getCell(0), data[i], col, headers);
+    if (i + 1 < data.length) {
+      replaceTextInCell(row.getCell(1), data[i + 1], col, headers);
     } else {
-      // Subsequent rows
-      const newRow = templateRow.copy();
-      replaceTextInCell(newRow.getCell(0), data[i], col, headers);
-      if (i + 1 < data.length) {
-        replaceTextInCell(newRow.getCell(1), data[i + 1], col, headers);
-      } else {
-        clearCellContent(newRow.getCell(1));
-      }
-      table.appendTableRow(newRow);
+      clearCellContent(row.getCell(1));
     }
+    if (rowIndex > 0) table.appendTableRow(row);
   }
 
-  showLink_(finalizeDoc_(outputDoc), "Labels");
-}
-
-function chooseTemplate() {
-  const ui = SpreadsheetApp.getUi();
-  
-  const templates = [
-    {label: "IOS 2 columns", value: "1WjYX0rVgWZ0alrrhTESbL3dAtK5mUhnpZnZJAEBfjlc"},
-    {label: "Avery 5390 (2 columns x 4 rows), 2-1/4 x 3-1/2", value: "1eeFsxAahqFTsgqmOwL8iUOdb3SURagqPNZvQ2YifBOM"},
-    {label: "Avery 5911 (2 columns x 5 rows), 2 x 3.5", value: "1_hkqXzQr54S_X1o3YqbRJpLSs1UNFOlhg9EMW4SBSKo"},
-    {label: "Avery 8371 (2 columns x 5 rows), 2 x 3.5", value: "1Yn9ZyCES_QYnzrVYuhY0tL6LOvgI1u2iwhXwSFca8sU"},
-    {label: "Custom Google Doc Template", value: "custom"}
-  ];
-  
-  const templateList = templates.map((t, i) => `${i + 1}: ${t.label}`).join('\n');
-  
-  const response = ui.prompt(
-    "Choose Label Template",
-    `Enter the number corresponding to your choice:\n${templateList}`,
-    ui.ButtonSet.OK_CANCEL
-  );
-  
-  if (response.getSelectedButton() !== ui.Button.OK) return null;
-  
-  const choiceNum = parseInt(response.getResponseText(), 10);
-  if (isNaN(choiceNum) || choiceNum < 1 || choiceNum > templates.length) {
-    ui.alert("Invalid choice number.");
-    return null;
-  }
-  
-  let chosen = templates[choiceNum - 1];
-  
-  if (chosen.value === "custom") {
-    const customResponse = ui.prompt("Enter your Google Doc template ID:");
-    if (customResponse.getSelectedButton() === ui.Button.OK) {
-      const docId = customResponse.getResponseText().trim();
-      try {
-        return DriveApp.getFileById(docId);
-      } catch {
-        ui.alert("Invalid Google Doc ID, defaulting to first template.");
-        chosen = templates[0];
-      }
-    } else {
-      ui.alert("No custom template entered, defaulting to first template.");
-      chosen = templates[0];
-    }
-  }
-  
-  // Attempt to get file by ID
-  try {
-    return DriveApp.getFileById(chosen.value);
-  } catch {
-    ui.alert("Error accessing template file, defaulting to first template.");
-    return DriveApp.getFileById(templates[0].value);
-  }
+  return finalizeDoc_(outputDoc);
 }
 
 function replaceInElement(element, row, colFn, allPlaceholders) {
@@ -213,106 +244,38 @@ function clearCellContent(cell) {
 }
 
 function loadExhibitorMap(ss) {
-  const exhibitorsSheet = ss.getSheetByName("Exhibitor");
-  if (!exhibitorsSheet) throw new Error("Exhibitor sheet not found.");
-
-  const exhibitorsData = exhibitorsSheet.getDataRange().getValues();
-  if (exhibitorsData.length < 2) return {};
-
-  const headers = exhibitorsData.shift();
-  const idx = indexMap(headers);
-
-  if (idx["Exhibitor"] === undefined || idx["Name"] === undefined) {
-    throw new Error("Missing 'Exhibitor' or 'Name' column in Exhibitor sheet.");
-  }
-
   const map = {};
-  exhibitorsData.forEach(row => {
-    const id = normalize(row[idx["Exhibitor"]]);
-    const name = row[idx["Name"]] ? String(row[idx["Name"]]).trim() : "";
-    if (id) map[id] = name;
+  readTable_(SHEETS.EXHIBITOR, ["Exhibitor", "Name"], ss).rows.forEach(r => {
+    const id = normalize(r["Exhibitor"]);
+    if (id) map[id] = str_(r["Name"]);
   });
   return map;
 }
 
+/** Entries in the shape the reports use, with exhibitor names looked up. */
 function loadEntries(ss, exhibitorMap) {
-  const entriesSheet = ss.getSheetByName("Orchid Registration");
-  const entriesData = entriesSheet.getDataRange().getValues();
-  if (entriesData.length < 2) return [];
-
-  const headers = entriesData.shift();
-  const idx = indexMap(headers);
-  const colFn = (name) => headers.indexOf(name);
-
-  const entries = [];
-
-  entriesData.forEach(row => {
-    const exhibitorId = normalize(row[idx["Exhibitor"]] || "");
-
-    const specialValue = row[idx["Special"]];
-    const specialText =
-      specialValue !== null &&
-      specialValue !== undefined &&
-      String(specialValue).trim() !== ""
-        ? String(specialValue).trim()
-        : "";
-
-    entries.push({
-      entryId: row[idx["Entry ID"]]
-        ? String(row[idx["Entry ID"]]).trim()
-        : "",
-      exhibitor:
-        exhibitorMap[exhibitorId] || "Unknown Exhibitor",
-      entry:
-        row[idx["Entry Name"]]
-          ? String(row[idx["Entry Name"]]).trim()
-          : "",
-      exhibit:
-        row[idx["Exhibit"]]
-          ? String(row[idx["Exhibit"]]).trim()
-          : "",
-      cls:
-        row[idx["Class"]]
-          ? String(row[idx["Class"]]).trim()
-          : "",
-      parent1:
-        idx["Parent 1"] !== undefined && row[idx["Parent 1"]]
-          ? String(row[idx["Parent 1"]]).trim()
-          : "",
-      parent2:
-        idx["Parent 2"] !== undefined && row[idx["Parent 2"]]
-          ? String(row[idx["Parent 2"]]).trim()
-          : "",
-      placements: {
-        "1st": row[idx["1st"]],
-        "2nd": row[idx["2nd"]],
-        "3rd": row[idx["3rd"]],
-        "Best of Class": row[idx["Best of Class"]],
-        "Special": specialText
-      },
-      rawRow: row,
-      colFn: colFn
-    });
-  });
-
-  return entries;
+  return readEntries_(ss).map(e => ({
+    entryId: e.entryId,
+    exhibitor: exhibitorMap[normalize(e.exhibitorId)] || "Unknown Exhibitor",
+    entry: e.entryName,
+    exhibit: e.exhibit,
+    cls: e.class,
+    parent1: e.parent1,
+    parent2: e.parent2,
+    placements: {
+      "1st": e["1st"],
+      "2nd": e["2nd"],
+      "3rd": e["3rd"],
+      "Best of Class": e["Best of Class"],
+      "Special": e.special
+    }
+  }));
 }
 
 function generateWinnersReport() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName("Orchid Registration");
-  if (!sheet) throw new Error("Orchid Registration sheet not found.");
-
-  const data = sheet.getDataRange().getValues();
-  const headers = data.shift();
-  const idx = indexMap(headers);
-
   // Collect unique exhibits
   const exhibits = [...new Set(
-    data
-      .map(r => r[idx["Exhibit"]])
-      .filter(e => e && String(e).trim() !== "")
-      .map(e => String(e).trim())
+    readTable_(SHEETS.REG).rows.map(r => str_(r["Exhibit"])).filter(Boolean)
   )].sort();
 
   const optionsHtml = [
@@ -528,21 +491,13 @@ function buildAndCreateReport(options) {
   const exhibitorMap = loadExhibitorMap(ss);
   const entries = loadEntries(ss, exhibitorMap);
 
-  const classSheet = ss.getSheetByName("Classes");
-  const classData = classSheet.getDataRange().getValues();
-  const classHeaders = classData.shift();
-  const classIdx = indexMap(classHeaders);
-
-  // --- Build Class → IsOrchid map ---
+  // --- Build Class → IsOrchid map (IsOrchid column optional; default true) ---
+  const classTable = readTable_(SHEETS.CLASSES, ["Class"], ss);
+  const hasIsOrchid = classTable.col["IsOrchid"] !== undefined;
   const orchidClassMap = {};
-  classData.forEach(row => {
-    const cls = normalize(row[classIdx["Class"]]);
-    const isOrchid =
-      classIdx["IsOrchid"] != null
-        ? asBool(row[classIdx["IsOrchid"]])
-        : true;
-
-    if (cls) orchidClassMap[cls] = isOrchid;
+  classTable.rows.forEach(row => {
+    const cls = normalize(row["Class"]);
+    if (cls) orchidClassMap[cls] = hasIsOrchid ? asBool(row["IsOrchid"]) : true;
   });
 
   const totals = {
@@ -593,7 +548,7 @@ function buildAndCreateReport(options) {
       return a.localeCompare(b);
     });
     
-    const parents = replaceParents(e.rawRow, e.colFn);
+    const parents = (e.parent1 && e.parent2) ? `(${e.parent1} x ${e.parent2})` : "";
 
     const entryCell = parents
       ? `${e.entry}\n${parents}`
@@ -663,35 +618,9 @@ function buildAndCreateReport(options) {
 }
 
 function generateExhibitReport(exhibitName) {
-
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const exhibitSheet = ss.getSheetByName("Exhibit");
-
-  const exHeaders = exhibitSheet
-    .getRange(1, 1, 1, exhibitSheet.getLastColumn())
-    .getValues()[0];
-  const exIdx = indexMap(exHeaders);
-  const lastRow = exhibitSheet.getLastRow();
-
-  const exhibits = exhibitSheet
-    .getRange(2, exIdx["Exhibit"] + 1, lastRow - 1, 1)
-    .getValues()
-    .flat();
-
-  const owners =
-    exIdx["Owner"] !== undefined
-      ? exhibitSheet
-          .getRange(2, exIdx["Owner"] + 1, lastRow - 1, 1)
-          .getValues()
-          .flat()
-      : exhibits.map(() => "");
-
-  const exhibitIndex = exhibits.findIndex(
-    e => normalize(e) === normalize(exhibitName)
-  );
-
-  const ownerName =
-    exhibitIndex >= 0 ? owners[exhibitIndex] : "Unknown Owner";
+  const exhibit = readTable_(SHEETS.EXHIBIT, ["Exhibit"]).rows
+    .find(r => normalize(r["Exhibit"]) === normalize(exhibitName));
+  const ownerName = exhibit ? (exhibit["Owner"] ?? "") : "Unknown Owner";
 
   return buildAndCreateReport({
     title: `Exhibit Report — ${exhibitName}`,
@@ -707,7 +636,7 @@ function generateExhibitorReport() {
   const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  const exhibitorSheet = ss.getSheetByName("Exhibitor");
+  const exhibitorSheet = ss.getSheetByName(SHEETS.EXHIBITOR);
   if (!exhibitorSheet) {
     ui.alert("Exhibitor sheet not found.");
     return;
@@ -762,85 +691,47 @@ function generateExhibitorReport() {
 }
 
 function getTrophyGroupMap() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const classSheet = ss.getSheetByName("Classes");
-
-  const data = classSheet.getDataRange().getValues();
-  const headers = data.shift();
-  const idx = indexMap(headers);
-
-  if (idx["Class"] === undefined || idx["Trophy Group"] === undefined) {
-    throw new Error("Could not find 'Class' or 'Trophy Group' columns in Classes sheet.");
-  }
-
   const trophyMap = {};
-  data.forEach(row => {
-    const cls = row[idx["Class"]] !== undefined && row[idx["Class"]] !== null ? row[idx["Class"]] : "";
-    const trophyGroup = row[idx["Trophy Group"]] !== undefined && row[idx["Trophy Group"]] !== null ? row[idx["Trophy Group"]]
-      : "";
-    if (cls && trophyGroup) {
-      trophyMap[cls] = trophyGroup;
-    }
+  readTable_(SHEETS.CLASSES, ["Class", "Trophy Group"]).rows.forEach(r => {
+    if (r["Class"] && r["Trophy Group"]) trophyMap[r["Class"]] = r["Trophy Group"];
   });
-
   return trophyMap;
 }
 
 function generateEntryTally() {
   const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  const regSheet    = ss.getSheetByName("Orchid Registration");
-  const classSheet  = ss.getSheetByName("Classes");
-  const trophySheet = ss.getSheetByName("Trophy Group");
-
-  // ---- Orchid Registration ----
-  const regData = regSheet.getDataRange().getValues();
-  if (regData.length < 2) { ui.alert("No registrations found."); return; }
-  const regCols = indexMap(regData[0]);
-  if (regCols["Class"] == null) { ui.alert("Missing 'Class' in Orchid Registration."); return; }
-
-  // Count entries per Class
+  // ---- Orchid Registration: count entries per Class ----
+  const regRows = readTable_(SHEETS.REG, ["Class"]).rows;
+  if (regRows.length === 0) { ui.alert("No registrations found."); return; }
   const classCounts = {};
-  for (let i = 1; i < regData.length; i++) {
-    const key = String(regData[i][regCols["Class"]]).trim();
-    if (!key) continue;
-    classCounts[key] = (classCounts[key] || 0) + 1;
-  }
+  regRows.forEach(r => {
+    const key = str_(r["Class"]);
+    if (key) classCounts[key] = (classCounts[key] || 0) + 1;
+  });
 
   // ---- Classes ----
-  const classData = classSheet.getDataRange().getValues();
-  if (classData.length < 2) { ui.alert("No rows in Classes sheet."); return; }
-  const classCols = indexMap(classData[0]);
-  if (classCols["Class"] == null || classCols["Trophy Group"] == null) {
-    ui.alert("Missing 'Class' or 'Trophy Group' in Classes sheet.");
-    return;
-  }
-
+  const classTable = readTable_(SHEETS.CLASSES, ["Class", "Trophy Group"]);
+  if (classTable.rows.length === 0) { ui.alert("No rows in Classes sheet."); return; }
+  const hasIsOrchid = classTable.col["IsOrchid"] !== undefined;
   const classInfo = {};
-  for (let i = 1; i < classData.length; i++) {
-    const key = String(classData[i][classCols["Class"]]).trim();
-    if (!key) continue;
+  classTable.rows.forEach(r => {
+    const key = str_(r["Class"]);
+    if (!key) return;
     classInfo[key] = {
-      trophyGroup: String(classData[i][classCols["Trophy Group"]] ?? "").trim(),
-      description: classCols["Description"] != null ? classData[i][classCols["Description"]] : "",
-      isOrchid: classCols["IsOrchid"] != null ? asBool(classData[i][classCols["IsOrchid"]]) : true // default true
+      trophyGroup: str_(r["Trophy Group"]),
+      description: r["Description"] ?? "",
+      isOrchid: hasIsOrchid ? asBool(r["IsOrchid"]) : true // default true
     };
-  }
+  });
 
   // ---- Trophy Group (for descriptions & ordering) ----
-  const trophyData = trophySheet.getDataRange().getValues();
-  const trophyCols = indexMap(trophyData[0]);
-  if (trophyCols["Trophy Group"] == null) { ui.alert("Missing 'Trophy Group' in Trophy Group sheet."); return; }
-
+  const trophyRows = readTable_(SHEETS.TROPHY, ["Trophy Group"]).rows;
   const trophyDescByGroup = {};
-  for (let i = 1; i < trophyData.length; i++) {
-    const tg = String(trophyData[i][trophyCols["Trophy Group"]] ?? "").trim();
-    if (!tg) continue;
-    trophyDescByGroup[tg] = trophyCols["Group Description"] != null
-      ? trophyData[i][trophyCols["Group Description"]]
-      : "";
-  }
+  trophyRows.forEach(r => {
+    const tg = str_(r["Trophy Group"]);
+    if (tg) trophyDescByGroup[tg] = r["Group Description"] ?? "";
+  });
 
   // ---- Build grouped structure ----
   const groups = {};
@@ -867,8 +758,8 @@ function generateEntryTally() {
   const tableData = [["Trophy Group", "Class", "Description", "Entries"]];
 
   // Order groups as in Trophy Group sheet
-  for (let i = 1; i < trophyData.length; i++) {
-    const tg = String(trophyData[i][trophyCols["Trophy Group"]] ?? "").trim();
+  for (const tr of trophyRows) {
+    const tg = str_(tr["Trophy Group"]);
     if (!tg || !groups[tg]) continue;
 
     const tgDesc = trophyDescByGroup[tg] || "";
@@ -920,49 +811,28 @@ function generateEntryTally() {
 }
 
 function generateJudgingSheet(selectedClassOrList) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const regSheet = ss.getSheetByName("Orchid Registration");
-  const classSheet = ss.getSheetByName("Classes");
-
   if (!selectedClassOrList) return [];
 
   // Normalize to array for unified handling
   const classList = Array.isArray(selectedClassOrList) ? selectedClassOrList : [selectedClassOrList];
   const createdDocIds = [];
 
-  // --- Get Classes headers and data ---
-  const classData = classSheet.getDataRange().getValues();
-  const classHeaders = classData[0];
-  const classColIndex = classHeaders.indexOf("Class");
-  const descColIndex = classHeaders.indexOf("Description");
-  const trophyGroupColIndex = classHeaders.indexOf("Trophy Group");
-
-  // --- Get Orchid Registration headers and data ---
-  const regData = regSheet.getDataRange().getValues();
-  const regHeaders = regData[0];
-  const regCol = regHeaders.indexOf("Class");
-  const col = (name) => regHeaders.indexOf(name); // helper
+  const classes = readTable_(SHEETS.CLASSES, ["Class"]).rows;
+  const reg = readTable_(SHEETS.REG, ["Class"]);
+  const col = name => name; // rows are objects keyed by header name
 
   classList.forEach(selectedClass => {
     // --- Find class info ---
-    let classInfo = null;
-    for (let i = 1; i < classData.length; i++) {
-      const classCode = String(classData[i][classColIndex]).trim();
-      if (classCode.toLowerCase() === String(selectedClass).trim().toLowerCase()) {
-        classInfo = {
-          Class: classData[i][classColIndex],
-          Description: classData[i][descColIndex],
-          TrophyGroup: classData[i][trophyGroupColIndex]
-        };
-        break;
-      }
-    }
-    if (!classInfo) return; // skip if class not found
+    const match = classes.find(r => normalize(r["Class"]) === normalize(selectedClass));
+    if (!match) return; // skip if class not found
+    const classInfo = {
+      Class: match["Class"],
+      Description: match["Description"],
+      TrophyGroup: match["Trophy Group"]
+    };
 
     // --- Filter entries by class ---
-    const entries = regData.slice(1).filter(row =>
-      normalize(row[regCol]) === normalize(selectedClass)
-    );
+    const entries = reg.rows.filter(row => normalize(row["Class"]) === normalize(selectedClass));
 
     // Skip if no entries for this class
     if (entries.length === 0) return;
@@ -990,7 +860,7 @@ function generateJudgingSheet(selectedClassOrList) {
     // Fill table
     entries.forEach(entry => {
       const newRow = templateRow.copy();
-      replaceTextInCell(newRow, entry, col, regHeaders);
+      replaceTextInCell(newRow, entry, col, reg.headers);
       table.appendTableRow(newRow);
     });
 
@@ -1004,38 +874,16 @@ function generateJudgingSheet(selectedClassOrList) {
 
 function chooseExhibitModal() {
   const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const exhibitSheet = ss.getSheetByName("Exhibit");
-  if (!exhibitSheet) {
-    ui.alert("Exhibit sheet not found!");
-    return null;
-  }
 
-  // Get headers and map them
-  const headers = exhibitSheet.getRange(1, 1, 1, exhibitSheet.getLastColumn()).getValues()[0];
-  const idx = indexMap(headers);
-  if (idx["Exhibit"] === undefined) {
-    ui.alert("Missing 'Exhibit' column.");
-    return null;
-  }
+  // Prepare dropdown options
+  const options = readTable_(SHEETS.EXHIBIT, ["Exhibit"]).rows
+    .map(r => ({ exhibit: str_(r["Exhibit"]), owner: str_(r["Owner"]) }))
+    .filter(o => o.exhibit);
 
-  const lastRow = exhibitSheet.getLastRow();
-  if (lastRow < 2) {
+  if (options.length === 0) {
     ui.alert("No exhibits found.");
     return null;
   }
-
-  // Load exhibit + owner columns
-  const exhibits = exhibitSheet.getRange(2, idx["Exhibit"] + 1, lastRow - 1, 1).getValues().flat();
-  const owners = idx["Owner"] !== undefined
-    ? exhibitSheet.getRange(2, idx["Owner"] + 1, lastRow - 1, 1).getValues().flat()
-    : exhibits.map(() => "");
-
-  // Prepare dropdown options
-  const options = exhibits.map((exh, i) => ({
-    exhibit: exh,
-    owner: owners[i] || ""
-  })).filter(o => o.exhibit);
 
   // Build HTML
   const html = HtmlService.createHtmlOutput(`
@@ -1076,39 +924,16 @@ function chooseExhibitModal() {
 
 function chooseClassModal() {
   const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const classSheet = ss.getSheetByName("Classes");
 
-  if (!classSheet) {
-    ui.alert("Classes sheet not found!");
-    return null;
-  }
+  // Prepare array of objects with code and description
+  const options = readTable_(SHEETS.CLASSES, ["Class"]).rows
+    .map(r => ({ classCode: str_(r["Class"]), description: str_(r["Description"]) }))
+    .filter(o => o.classCode);
 
-  const headers = classSheet.getRange(1, 1, 1, classSheet.getLastColumn()).getValues()[0];
-  const classColIndex = headers.indexOf("Class") + 1;
-  const descColIndex = headers.indexOf("Description") + 1;
-
-  if (classColIndex < 1) {
-    ui.alert("Missing 'Class' column.");
-    return null;
-  }
-
-  const lastRow = classSheet.getLastRow();
-  if (lastRow < 2) {
+  if (options.length === 0) {
     ui.alert("No classes found.");
     return null;
   }
-
-  const classes = classSheet.getRange(2, classColIndex, lastRow - 1, 1).getValues().flat();
-  const descriptions = descColIndex > 0
-    ? classSheet.getRange(2, descColIndex, lastRow - 1, 1).getValues().flat()
-    : classes.map(() => "");
-
-  // Prepare array of objects with code and description
-  const options = classes.map((cls, i) => ({
-    classCode: cls,
-    description: descriptions[i] || ""
-  })).filter(o => o.classCode);
 
   // Build HTML for dropdown
   const html = HtmlService.createHtmlOutput(`
@@ -1153,53 +978,31 @@ function chooseClassModal() {
 
 function chooseTrophyGroupModal() {
   const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const classSheet = ss.getSheetByName("Classes");
 
-  if (!classSheet) {
-    ui.alert("Classes sheet not found!");
-    return;
-  }
-  const tgSheet = ss.getSheetByName("Trophy Group"); // or your actual sheet name
-  const tgData = tgSheet.getDataRange().getValues();
-  const tgHeaders = tgData[0];
-  const tgNameCol = tgHeaders.indexOf("Trophy Group");
-  const tgDescCol = tgHeaders.indexOf("Group Description");
-
-  // Build a map: { "Trophy Group Name" -> "Description" }
+  // Trophy group descriptions from the Trophy Group tab
   const tgMap = {};
-  tgData.slice(1).forEach(row => {
-    const name = String(row[tgNameCol]).trim();
-    const desc = row[tgDescCol] || "";
-    if (name) tgMap[name] = desc;
+  readTable_(SHEETS.TROPHY, ["Trophy Group"]).rows.forEach(r => {
+    const name = str_(r["Trophy Group"]);
+    if (name) tgMap[name] = str_(r["Group Description"]);
   });
-  const data = classSheet.getDataRange().getValues();
-  const headers = data[0];
-  const trophyGroupColIndex = headers.indexOf("Trophy Group");
 
-  if (trophyGroupColIndex < 0) {
-    ui.alert("Missing 'Trophy Group' column in Classes sheet.");
-    return;
-  }
-
-  // Unique trophy groups
+  // Unique trophy groups, in Classes order
   const trophyGroups = [...new Set(
-    data.slice(1)
-        .map(row => String(row[trophyGroupColIndex]).trim())
-        .filter(Boolean)
-  )].flat();
+    readTable_(SHEETS.CLASSES, ["Trophy Group"]).rows
+      .map(r => str_(r["Trophy Group"]))
+      .filter(Boolean)
+  )];
 
   if (trophyGroups.length === 0) {
     ui.alert("No Trophy Groups found.");
     return;
   }
 
-  // Map to array with description from tgMap
   const trophyGroupOptions = trophyGroups.map(group => ({
     group: group,
-    description: tgMap[group] || "" // look up description from Trophy Group sheet
+    description: tgMap[group] || ""
   }));
-  
+
   const html = HtmlService.createHtmlOutput(`
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -1239,30 +1042,11 @@ function chooseTrophyGroupModal() {
 
 function chooseTeamModal() {
   const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const teamSheet = ss.getSheetByName("Judging Teams");
 
-  if (!teamSheet) {
-    ui.alert("Judging Teams sheet not found!");
-    return;
-  }
-
-  const teamData = teamSheet.getDataRange().getValues();
-  const headers = teamData[0];
-  const hMap = indexMap(headers);
-
-  if (!("Team ID" in hMap) || !("Team Members" in hMap)) {
-    ui.alert("Missing 'Team ID' or 'Team Members' column in Judging Teams sheet.");
-    return;
-  }
-
-  // Map team ID to display name
-  const teams = teamData.slice(1)
-                        .map(r => ({
-                          id: r[hMap["Team ID"]],
-                          name: r[hMap["Team Members"]]
-                        }))
-                        .filter(t => t.id);
+  // Team ID and display name
+  const teams = readTable_(SHEETS.TEAMS, ["Team ID", "Team Members"]).rows
+    .map(r => ({ id: str_(r["Team ID"]), name: str_(r["Team Members"]) }))
+    .filter(t => t.id);
 
   if (teams.length === 0) {
     ui.alert("No teams found.");
@@ -1306,21 +1090,12 @@ function chooseTeamModal() {
 }
 
 function runSheetsForTeam(teamId) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const classSheet = ss.getSheetByName("Classes");
-  if (!classSheet) return null;
-
-  const classData = classSheet.getDataRange().getValues();
-  const hMap = indexMap(classData[0]);
-
-  if (!("Assigned Team" in hMap) || !("Trophy Group" in hMap)) return null;
-
   // Unique trophy groups assigned to this team
   const trophyGroups = [...new Set(
-    classData.slice(1)
-             .filter(r => String(r[hMap["Assigned Team"]]) === String(teamId))
-             .map(r => String(r[hMap["Trophy Group"]]).trim())
-             .filter(Boolean)
+    readTable_(SHEETS.CLASSES, ["Assigned Team", "Trophy Group"]).rows
+      .filter(r => str_(r["Assigned Team"]) === str_(teamId))
+      .map(r => str_(r["Trophy Group"]))
+      .filter(Boolean)
   )];
 
   // One merged doc per trophy group, then merge those into one doc for the team
@@ -1345,22 +1120,10 @@ function runTrophyGroup(trophyGroup) {
  * The per-class docs it merges are trashed. No UI calls: this runs from menus and web pages.
  */
 function buildTrophyGroupDoc_(trophyGroup) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const classSheet = ss.getSheetByName("Classes");
-  const data = classSheet.getDataRange().getValues();
-  const headers = data[0];
-  const classColIndex = headers.indexOf("Class");
-  const trophyGroupColIndex = headers.indexOf("Trophy Group");
-
-  if (classColIndex < 0 || trophyGroupColIndex < 0) {
-    throw new Error("Missing required columns 'Class' or 'Trophy Group' in Classes sheet.");
-  }
-
   // Get all classes in this trophy group
-  const groupClasses = data
-    .slice(1)
-    .filter(row => normalize(row[trophyGroupColIndex]) === normalize(trophyGroup))
-    .map(row => row[classColIndex])
+  const groupClasses = readTable_(SHEETS.CLASSES, ["Class", "Trophy Group"]).rows
+    .filter(r => normalize(r["Trophy Group"]) === normalize(trophyGroup))
+    .map(r => r["Class"])
     .filter(Boolean);
 
   if (groupClasses.length === 0) return null;
@@ -1429,37 +1192,14 @@ function mergeDocsWithPageBreaks(docIds) {
 }
 
 function generateTeamReport() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  // Get sheets
-  const regSheet = ss.getSheetByName("Orchid Registration");
-  const teamSheet = ss.getSheetByName("Judging Teams");
-  const classSheet = ss.getSheetByName("Classes");
-
-  // Get data
-  const regData = regSheet.getDataRange().getValues();
-  const teamData = teamSheet.getDataRange().getValues();
-  const classData = classSheet.getDataRange().getValues();
-
-  // Extract headers
-  const regHeaders = regData.shift();
-  const teamHeaders = teamData.shift();
-  const classHeaders = classData.shift();
-
-  // Find column indices
-  const regIdx = indexMap(regHeaders);
-  const teamIdx = indexMap(teamHeaders);
-  const classIdx = indexMap(classHeaders);
-
   // Map teamId → members
   const teams = {};
-  teamData.forEach(row => {
-    const teamId = row[teamIdx["Team ID"]];
-    const members = row[teamIdx["Team Members"]];
+  readTable_(SHEETS.TEAMS, ["Team ID"]).rows.forEach(r => {
+    const teamId = r["Team ID"];
     if (teamId) {
       teams[teamId] = {
         teamId: teamId,
-        members: members,
+        members: r["Team Members"],
         classes: [],
         trophyGroups: new Set(),
         totalEntries: 0
@@ -1469,30 +1209,23 @@ function generateTeamReport() {
 
   // Map class → teamId
   const classAssignments = {};
-  classData.forEach(row => {
-    const trophyGroup = row[classIdx["Trophy Group"]];
-    const className = row[classIdx["Class"]];
-    // const description = row[classIdx["Description"]];
-    const assignedTeam = row[classIdx["Assigned Team"]];
+  readTable_(SHEETS.CLASSES, ["Class"]).rows.forEach(r => {
+    const trophyGroup = r["Trophy Group"];
+    const className = r["Class"];
+    const assignedTeam = r["Assigned Team"];
     if (className && assignedTeam) {
       classAssignments[className] = assignedTeam;
       if (teams[assignedTeam]) {
-        // teams[assignedTeam].classes.push(className + " - " + description);
         teams[assignedTeam].classes.push(className);
-        if (trophyGroup) {
-          teams[assignedTeam].trophyGroups.add(trophyGroup);
-        }
+        if (trophyGroup) teams[assignedTeam].trophyGroups.add(trophyGroup);
       }
     }
   });
 
   // Count entries per team
-  regData.forEach(row => {
-    const className = row[regIdx["Class"]];
-    const teamId = classAssignments[className];
-    if (teamId && teams[teamId]) {
-      teams[teamId].totalEntries++;
-    }
+  readTable_(SHEETS.REG).rows.forEach(r => {
+    const teamId = classAssignments[r["Class"]];
+    if (teamId && teams[teamId]) teams[teamId].totalEntries++;
   });
 
   // Prepare report with Trophy Group included
@@ -1553,12 +1286,7 @@ function launchFrontEnd() {
  */
 function clearRegistrationData() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheetNames = [
-    'Orchid Registration',
-    'Exhibit',
-    'Exhibitor',
-    'Judging Teams'
-  ];
+  const sheetNames = [SHEETS.REG, SHEETS.EXHIBIT, SHEETS.EXHIBITOR, SHEETS.TEAMS];
 
   sheetNames.forEach(name => {
     const sheet = ss.getSheetByName(name);
@@ -1583,7 +1311,7 @@ function clearRegistrationData() {
  */
 function clearAssignedTeams() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('Classes');
+  const sheet = ss.getSheetByName(SHEETS.CLASSES);
 
   if (!sheet) {
     throw new Error('Sheet not found: Classes');

@@ -48,7 +48,7 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
    - The **AOS** column must be **Y** (Yes) or **N** (No). Don't leave it blank.
    - On the **Exhibitor** tab, each exhibitor needs an ID (a number-letter combination), a name, and either a phone number or an email. Phone is preferred.
 2. **Enter the entries.** The Registrar adds entries with the uploader or by copying and pasting rows into the Google Sheet. Entry numbers are generated when entries are added: each new entry gets the highest entry number currently in the sheet plus 1.
-3. **Make plant labels.** The Registrar runs **Generate Labels**.
+3. **Make plant labels.** The Registrar runs **Generate Labels**, chooses the rows (the current selection or a typed range; hidden rows are skipped), then picks a label template from the dropdown. See [Label templates](#label-templates).
 4. **Hand out labels at setup.** Exhibitors get their plant labels at setup and return the labels for any plants that didn't make it to the show.
 5. **Remove no-shows.** The Registrar deletes the row for each plant that didn't arrive. Deleting an entry never renumbers the other entries: every remaining entry keeps its number, so printed labels and judging sheets stay correct. (Because new entries take the highest number + 1, a number freed by deleting the highest-numbered entry can be given to the next new entry.)
 6. **Assign judging teams.** The Judging Chair uses the **Judging Kanban** to decide which plants each judging team will judge.
@@ -64,6 +64,19 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
 13. **Adding a new society.** Before running **Setup Show**, the Show Chair must add that society's Classes and Trophy Groups tabs.
     - Classes and Trophy Groups can be changed either in the society's storage tabs before Setup Show, or on the fly in the live tabs. Either way, **make sure Classes and Trophy Groups match.**
     - If classes have already been assigned to a judging team, zero out/delete that team's assignment so it can be reassigned correctly on the Kanban board.
+
+## Label templates
+
+**Generate Labels** offers the built-in templates (IOS 2 columns; Avery 5390, 5911 and 8371), plus any custom template in the **Content** folder, the Drive folder that holds the built-in templates.
+
+To add a custom template:
+
+1. Make a Google Doc whose name contains **Label** (for example, `Label - Dymo 2 column`) and put it in the Content folder. It appears in the dropdown under its file name.
+2. Lay the labels out in a **table**. The template's first table must have a first row with **two cells**; each cell is one label. That row is repeated for every two entries.
+3. Mark fields with double curly brackets: `{{Entry Name}}`. A field name must match a column header in **Orchid Registration** exactly, such as `{{Entry ID}}`, `{{Class}}`, `{{Exhibit}}`, `{{Exhibitor}}`.
+4. `{{Parents}}` is a special field: it prints `(Parent 1 x Parent 2)` when both parent columns are filled, and nothing otherwise.
+
+Formatting on a field (font, size, bold) carries over to the value that replaces it.
 
 ## Development
 

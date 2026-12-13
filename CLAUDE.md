@@ -35,6 +35,12 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 
 When merging `installer` into `main`, keep `main`'s `scriptId`. Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
 
+## Code conventions
+
+- Read tabs with `readTable_(SHEETS.X, requiredCols)` from [Tables.js](Tables.js); never hardcode a tab name or a column position.
+- Finish generated docs with `finalizeDoc_` / `showLink_` ([DocUtils.js](DocUtils.js)); all output goes to the one output folder.
+- Functions called from web pages (`google.script.run`) must not call `SpreadsheetApp.getUi()`; throw errors instead.
+
 ## Active plan
 
 Turning this code into a library plus a duplicable installer sheet, and cleaning up the code. Read [docs/library-installer-plan.md](docs/library-installer-plan.md) before working on that.

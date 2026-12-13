@@ -105,7 +105,7 @@ function selectSocietyShow() {
  * Preserves destination headers and formatting.
  */
 function replaceSocietyClasses_(ss, society) {
-  const target = ss.getSheetByName('Classes');
+  const target = ss.getSheetByName(SHEETS.CLASSES);
   const source = ss.getSheetByName(society + ' Classes');
 
   if (!target) {
@@ -212,7 +212,7 @@ function replaceSocietyClasses_(ss, society) {
  * Preserves destination headers and formatting.
  */
 function replaceSocietyTrophyGroups_(ss, society) {
-  const target = ss.getSheetByName('Trophy Group');
+  const target = ss.getSheetByName(SHEETS.TROPHY);
   const source = ss.getSheetByName(society + ' Trophy Group');
 
   if (!target) {
@@ -286,7 +286,7 @@ function replaceSocietyTrophyGroups_(ss, society) {
  * If the template is missing, the destination remains unchanged.
  */
 function replaceSocietySpecialAwards_(ss, society) {
-  const target = ss.getSheetByName('Special Awards');
+  const target = ss.getSheetByName(SHEETS.SPECIAL);
   const source = ss.getSheetByName(
     society + ' Special Awards'
   );

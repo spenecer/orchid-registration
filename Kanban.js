@@ -1,101 +1,40 @@
+/**
+ * Data for the Judging Kanban, Ribbon Judging and Special Awards pages.
+ */
 function getData() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-
   // --- Teams ---
-  const teamsSheet = ss.getSheetByName("Judging Teams");
-  const teamsData = teamsSheet.getDataRange().getValues();
-  const tMap = indexMap(teamsData[0]);
-
-  const teams = teamsData.slice(1).map(r => ({
-    id: String(r[tMap["Team ID"]] || ""),
-    members: String(r[tMap["Team Members"]] || "")
+  const teams = readTable_(SHEETS.TEAMS, ["Team ID"]).rows.map(r => ({
+    id: str_(r["Team ID"]),
+    members: str_(r["Team Members"])
   }));
 
   // --- Classes (group into Trophy Groups) ---
-  const classesSheet = ss.getSheetByName("Classes");
-  const classData = classesSheet.getDataRange().getValues();
-  const cMap = indexMap(classData[0]);
-
-  const rows = classData.slice(1).map(r => ({
-    trophyGroup: String(r[cMap["Trophy Group"]] || ""),
-    class: String(r[cMap["Class"]] || ""),
-    description: String(r[cMap["Description"]] || ""),
-    assignedTeam: String(r[cMap["Assigned Team"]] || "")
-  }));
-
   const groups = {};
-  rows.forEach(r => {
-    if (!r.trophyGroup) return;
+  readTable_(SHEETS.CLASSES, ["Trophy Group", "Class"]).rows.forEach(r => {
+    const trophyGroup = str_(r["Trophy Group"]);
+    if (!trophyGroup) return;
+    const assignedTeam = str_(r["Assigned Team"]);
 
-    if (!groups[r.trophyGroup]) {
-      groups[r.trophyGroup] = {
-        trophyGroup: r.trophyGroup,
-        classes: [],
-        assignedTeam: r.assignedTeam || ""
-      };
+    if (!groups[trophyGroup]) {
+      groups[trophyGroup] = { trophyGroup, classes: [], assignedTeam };
     }
-
-    groups[r.trophyGroup].classes.push({
-      class: r.class,
-      description: r.description
+    groups[trophyGroup].classes.push({
+      class: str_(r["Class"]),
+      description: str_(r["Description"])
     });
-
-    if (r.assignedTeam) {
-      groups[r.trophyGroup].assignedTeam = r.assignedTeam;
-    }
+    if (assignedTeam) groups[trophyGroup].assignedTeam = assignedTeam;
   });
-
   const trophyGroups = Object.values(groups);
 
-  // --- Entries (Spreadsheet → UI format directly) ---
-  const entriesSheet = ss.getSheetByName("Orchid Registration");
-  if (!entriesSheet) throw new Error("Orchid Registration sheet not found.");
-
-  const entriesData = entriesSheet.getDataRange().getValues();
-  if (entriesData.length < 2) {
-    return {
-      teams,
-      trophyGroups,
-      entries: [],
-      totalEntries: 0
-    };
-  }
-
-  const headers = entriesData.shift();
-  const idx = indexMap(headers);
-
-  const entries = entriesData.map(row => {
-
-    const exhibitorId = row[idx["Exhibitor"]]
-      ? String(row[idx["Exhibitor"]]).trim()
-      : "";
-
-    const specialValue = row[idx["Special"]];
-    const specialText =
-      specialValue !== null &&
-      specialValue !== undefined &&
-      String(specialValue).trim() !== ""
-        ? String(specialValue).trim()
-        : "";
-
-    // Return directly in UI format
-    return {
-      entryId: row[idx["Entry ID"]]
-        ? String(row[idx["Entry ID"]]).trim()
-        : "",
-      exhibit: row[idx["Exhibit"]]
-        ? String(row[idx["Exhibit"]]).trim()
-        : "",
-      exhibitor: exhibitorId,
-      entryName: row[idx["Entry Name"]]
-        ? String(row[idx["Entry Name"]]).trim()
-        : "",
-      class: row[idx["Class"]]
-        ? String(row[idx["Class"]]).trim()
-        : "",
-      special: specialText
-    };
-  });
+  // --- Entries (UI format) ---
+  const entries = readEntries_().map(e => ({
+    entryId: e.entryId,
+    exhibit: e.exhibit,
+    exhibitor: e.exhibitorId,
+    entryName: e.entryName,
+    class: e.class,
+    special: e.special
+  }));
 
   return {
     teams,
@@ -106,24 +45,10 @@ function getData() {
 }
 
 function assignTrophyGroupToTeam(trophyGroup, teamId) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName("Classes");
-  const data = sheet.getDataRange().getValues();
-  const map = indexMap(data[0]);
-
-  const trophyGroupCol = map["Trophy Group"] + 1;
-  const assignedTeamCol = map["Assigned Team"] + 1;
-
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][map["Trophy Group"]] || "") === String(trophyGroup)) {
-      sheet.getRange(i + 1, assignedTeamCol).setValue(String(teamId || ""));
-    }
-  }
+  const table = readTable_(SHEETS.CLASSES, ["Trophy Group", "Assigned Team"]);
+  table.rows
+    .filter(r => str_(r["Trophy Group"]) === str_(trophyGroup))
+    .forEach(r => setCell_(table, r, "Assigned Team", str_(teamId)));
 
   return getData();
 }
-
-
-
-
-

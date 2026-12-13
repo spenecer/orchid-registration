@@ -24,7 +24,7 @@ Goal: turn the Apps Script code in this repo into a **library**, and make an
 - One wrappers file, e.g. `function getData(){ return Orchid.getData(); }` for:
   `getData`, `getVotes`, `updateVote`, `updateEntryClass`, `getSpecialAwards`,
   `assignSpecialAward`, `assignAOSCode`, `assignTrophyGroupToTeam`, `uploadFile`,
-  `generateJudgingSheet`, `runTrophyGroup`, `runSheetsForTeam`,
+  `generateJudgingSheet`, `generateLabels`, `runTrophyGroup`, `runSheetsForTeam`,
   `generateExhibitReport`, `generateWinnersReportFromSelection`, plus every menu item
   (`generatePlantLabels`, `chooseClassModal`, `chooseTrophyGroupModal`, `chooseTeamModal`,
   `generateEntryTally`, `generateTeamReport`, `chooseExhibitModal`,
@@ -55,7 +55,7 @@ Move the library into a **standalone script project** instead of keeping it boun
 ## Bugs to fix
 
 - [x] **`Tools.js`: top-level `const folder = DriveApp.getFolderById(...)`** runs on every execution, including simple `onOpen`, which can't use DriveApp. Replace with a lazy `getOutputFolder_()` that reads Settings; then delete `createOnOpenTrigger` / `installableOnOpen`.
-- [x] **`chooseTemplate`:** `chosen` is `const` but reassigned in the custom-template fallback paths, which throws a TypeError.
+- [x] **`chooseTemplate`:** `chosen` is `const` but reassigned in the custom-template fallback paths, which throws a TypeError. (Later replaced: `chooseTemplate` is gone; Generate Labels uses a dropdown dialog, `generateLabels()`.)
 - [x] **`uploadFile`:** `Drive.Files.copy` is passed `title`, but the Drive v3 service uses `name`.
 - [x] **`uploadFile`:** `rowsAdded` accumulates across tabs, so `startRow` is wrong when more than one tab matches.
 - [x] **`uploadFile`:** `appendRow` in a loop is slow; batch with `setValues`.
@@ -68,9 +68,9 @@ Move the library into a **standalone script project** instead of keeping it boun
 
 ## Cleanup
 
-1. **Constants:** `SHEETS = { REG: 'Orchid Registration', CLASSES: 'Classes', ... }` and column-name constants; `"Orchid Registration"` currently appears ~15 times.
-2. **`readTable_(sheetName, requiredCols)`:** returns `{ rows: [{ 'Entry ID': ..., Class: ... }], headers, sheet }` with trimmed values and validated columns. Replaces the ~20 repeats of getDataRange/shift/indexMap/trim, the duplicated `indexMap` / `headerMap_` / `getHeaders_`, and the mixed `indexOf` vs `indexMap` styles. `getData()` and `loadEntries()` then share one entry mapper.
-3. **`findEntryRow_(entryId)`** (or `TextFinder` on the ID column) for `updateVote`, `updateEntryClass`, `assignSpecialAward`, `assignAOSCode`.
+1. ~~**Constants:**~~ Done: `SHEETS` in [Tables.js](../Tables.js); all `getSheetByName` calls use it.
+2. ~~**`readTable_`**~~ Done: [Tables.js](../Tables.js). Returns `{ sheet, headers, col, rows }`; rows are objects keyed by trimmed header with trimmed strings, blank rows skipped, `_row` for writes; missing tab/columns throw. `readEntries_()` is the shared entry mapper for `getData()` and `loadEntries()`. Not migrated (they read a user selection or a single column): `generatePlantLabels`, `generateExhibitorReport`, `updateCount`, `uploadFile`, and `MultipleSociety.js` (item 9).
+3. ~~**`findEntryRow_`**~~ Done: `findEntryRow_(entryId, cols)` + `setCell_()`; used by `updateVote`, `updateEntryClass` (which now throw "Entry N was not found" instead of failing silently). `assignSpecialAward` / `assignAOSCode` keep their return contracts.
 4. ~~**`finalizeDoc_` / `showLink_`**~~ Done: [DocUtils.js](../DocUtils.js). `finalizeDoc_(doc)` saves, moves to the output folder, returns the URL; `showLink_(url, label)` shows the standard `✅ Open <label>` pop-up (no-op from web pages). Template copies use `makeCopy(name, folder)`.
 5. **Single picker dialog:** one `Picker.html` template + `showPicker_({ title, label, options, serverFn })` replaces the four `choose*Modal` functions (`serverFn` = installer wrapper name).
 6. **Split `Tools.js` (54 KB)** into `Menu.js`, `Labels.js`, `Reports.js`, `JudgingSheets.js`, `DocUtils.js` (placeholder replacement + merge), `Reset.js`.

@@ -1,7 +1,3 @@
-/**
- * CONFIGURATION
- */
-const MASTER_TAB_NAME = "Orchid Registration";                   // Tab name in master sheet
 
 /**
  * Serve the HTML upload form

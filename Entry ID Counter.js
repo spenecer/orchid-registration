@@ -11,7 +11,7 @@
  */
 function updateCount(e, sheetOverride, rangeOverride) {
   const sheet = sheetOverride || (e && e.source.getActiveSheet());
-  if (!sheet || sheet.getName() !== "Orchid Registration") return;
+  if (!sheet || sheet.getName() !== SHEETS.REG) return;
 
   const range = rangeOverride || (e && e.range);
   if (!range) return;

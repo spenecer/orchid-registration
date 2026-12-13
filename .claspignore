@@ -1,0 +1,5 @@
+# Push only top-level script files; subfolders (e.g. library-test/) are separate clasp projects.
+**/**
+!*.js
+!*.html
+!appsscript.json

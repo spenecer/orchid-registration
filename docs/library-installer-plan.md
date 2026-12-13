@@ -46,8 +46,16 @@ Keys:
 - `registrationTemplateUrl` (replaces hardcoded link in `Upload Form.html`)
 - Optional template overrides (label templates, judging sheet template)
 
-### To verify early
-When library code calls `HtmlService.createHtmlOutputFromFile`, it should load the library's HTML files, and `google.script.run` in the page should call the installer's wrappers. Prove this with one page before moving all four.
+### Verified (2026-12-13): HtmlService pages from a library
+
+Tested with a throwaway standalone library added to the sandbox installer (HEAD / development mode) and a `?page=libtest` route in the installer's `doGet` calling `Library.renderTestPage()`. All four checks passed:
+
+1. Library code calling `HtmlService.createTemplateFromFile` / `createHtmlOutputFromFile` loads the **library's** HTML files, and template includes (`<?!= include() ?>`) resolve in the library too.
+2. `google.script.run` in that page calls the **installer's** functions; a one-line installer wrapper (`function x(){ return Lib.x(); }`) reaches the library.
+3. Library code sees the installer's spreadsheet through `SpreadsheetApp.getActiveSpreadsheet()` when called from the web app.
+4. Library functions are **not** callable directly from the page, so the wrappers are required.
+
+Adding the library in `appsscript.json` (`dependencies.libraries`, `version: "0"` + `developmentMode: true`) is the same as **Libraries → +** with **HEAD (Development mode)** in the editor; keep the repo's manifest as the source of truth so `clasp push` doesn't drop it.
 
 ### Recommendation
 Move the library into a **standalone script project** instead of keeping it bound to the production sheet; the production sheet then becomes just another installer copy. Keep installer code in git too (a second clasp folder, e.g. `orchid-installer/`).
@@ -88,6 +96,6 @@ Move the library into a **standalone script project** instead of keeping it boun
 
 1. Fix the top-level `folder` problem and add the `Settings` tab + `setup()`.
 2. Extract `readTable_` and `finalizeDoc_`, plus the other bug fixes.
-3. Prove the HtmlService-in-library pattern with one page.
+3. ~~Prove the HtmlService-in-library pattern with one page.~~ Done (see Verified above).
 4. Move to the library/installer layout: library becomes standalone; installer gets wrappers, triggers, `doGet`, `appsscript.json`.
 5. Duplicate the installer, run Setup, deploy, wire up a test Site.

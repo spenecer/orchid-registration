@@ -49,7 +49,7 @@ function generatePlantLabels() {
   const templateFile = chooseTemplate();
   if (!templateFile) return;
   // const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-  const outputFile = templateFile.makeCopy("Entry Labels", getOutputFolder_("labels"));
+  const outputFile = templateFile.makeCopy("Entry Labels", getOutputFolder_());
   const outputDoc = DocumentApp.openById(outputFile.getId());
   const body = outputDoc.getBody();
 
@@ -524,7 +524,7 @@ function generateWinnersReportFromSelection(selection) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_("reports"));
+  file.moveTo(getOutputFolder_());
 
   return file.getUrl();
 }
@@ -676,7 +676,7 @@ function buildAndCreateReport(options) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_("reports"));
+  file.moveTo(getOutputFolder_());
 
   return file.getUrl();
 }
@@ -944,7 +944,7 @@ function generateEntryTally() {
 
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_("reports"));
+  file.moveTo(getOutputFolder_());
   const url = file.getUrl();
   const htmlOutput = HtmlService
     .createHtmlOutput(`<p><a href="${url}" target="_blank">${url}</a></p>`)
@@ -1009,7 +1009,7 @@ function generateJudgingSheet(selectedClassOrList) {
     // --- Make a copy of template ---
     const TEMPLATE_DOC_ID = "1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0";
     const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-    const newDocFile = templateFile.makeCopy(`Judging Sheet - Class ${selectedClass}`, getOutputFolder_("judging"));
+    const newDocFile = templateFile.makeCopy(`Judging Sheet - Class ${selectedClass}`, getOutputFolder_());
     const newDoc = DocumentApp.openById(newDocFile.getId());
     const body = newDoc.getBody();
 
@@ -1439,7 +1439,7 @@ function runTrophyGroup(trophyGroup) {
 
 function mergeDocsWithPageBreaks(docIds) {
   const templateDoc = DriveApp.getFileById("1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0"); // Judging Sheet Template for Page Margins
-  const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged", getOutputFolder_("judging"));
+  const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged", getOutputFolder_());
   // Open the new copy as a Document
   const mergedDoc = DocumentApp.openById(mergedDocFile.getId());
   const mergedBody = mergedDoc.getBody();
@@ -1585,7 +1585,7 @@ function generateTeamReport() {
   // Save and log link
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  file.moveTo(getOutputFolder_("reports"));
+  file.moveTo(getOutputFolder_());
   const url = file.getUrl();
   Logger.log("Report created: " + url);
   
@@ -1694,11 +1694,41 @@ function clearAssignedTeams() {
  * Clears registration data and assigned teams.
  */
 function resetJudgingData() {
+  const ui = SpreadsheetApp.getUi();
+
+  // 1. Name the archive and confirm. Cancelling at any point clears nothing.
+  const archiveName = promptArchiveName_(ui);
+  if (!archiveName) return;
+
+  const outputFolder = getOutputFolder_();
+  const { labels, toArchive } = listShowFiles_(outputFolder);
+  const existing = findArchiveFolder_(outputFolder, archiveName);
+
+  const confirm = ui.alert(
+    "Clear Last Show",
+    `This will:\n\n` +
+      `• Move ${labels.length} entry label file(s) to the Drive trash.\n` +
+      `• Move ${toArchive.length} judging sheet / report file(s) to the folder "${archiveName}"` +
+      (existing ? " (already exists; files will be added to it)" : "") + `.\n` +
+      `• Clear the registration data and judging team assignments.\n\n` +
+      `Continue?`,
+    ui.ButtonSet.YES_NO
+  );
+  if (confirm !== ui.Button.YES) return;
+
+  // 2. Archive files first, so a Drive error stops before any data is cleared.
+  const result = archiveShowFiles_(archiveName);
+
+  // 3. Clear the show data.
   clearRegistrationData();
   clearAssignedTeams();
 
-  SpreadsheetApp.getUi().alert(
-    'Registration data and assigned teams have been cleared.'
+  ui.alert(
+    "Clear Last Show",
+    `Trashed ${result.trashed} label file(s).\n` +
+      (result.folder ? `Moved ${result.moved} file(s) to "${result.folder.getName()}".\n` : "No judging sheets or reports to archive.\n") +
+      `Registration data and assigned teams have been cleared.`,
+    ui.ButtonSet.OK
   );
 }
 

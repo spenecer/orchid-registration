@@ -9,18 +9,12 @@
 
 const SETTINGS_SHEET = "Settings";
 
-/** Output folders created by setup(), keyed by the kind passed to getOutputFolder_(). */
-const OUTPUT_FOLDERS = {
-  reports: { key: "reportsFolderId", name: "Reports" },
-  judging: { key: "judgingFolderId", name: "Judging Sheets" },
-  labels:  { key: "labelsFolderId",  name: "Labels" },
-};
+/** Settings key for the single folder that all generated files go to. */
+const OUTPUT_FOLDER_KEY = "outputFolderId";
 
 const SETTING_DESCRIPTIONS = {
   spreadsheetId: "Written by Setup. If it doesn't match this spreadsheet, this is a fresh copy and Setup must be run.",
-  reportsFolderId: "Drive folder for reports (exhibit, exhibitor, winners, tallies, team reports).",
-  judgingFolderId: "Drive folder for judging sheets.",
-  labelsFolderId: "Drive folder for plant labels.",
+  outputFolderId: "Drive folder for all generated files (labels, judging sheets, reports). Clear Last Show archives its files into a <Society> <Year> subfolder.",
   siteUrl: "Google Site URL opened by Orchid Tools > Go to Website.",
 };
 
@@ -82,34 +76,31 @@ function isSetUp_(ss) {
 }
 
 /**
- * Returns the Drive folder for generated files of the given kind ("reports", "judging", "labels").
+ * Returns the Drive folder that all generated files (labels, judging sheets, reports) go to.
  * Throws with a readable message if Setup hasn't been run, so callers in menus and web pages
  * both surface the problem.
  */
-function getOutputFolder_(kind, ss) {
+function getOutputFolder_(ss) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
-  const spec = OUTPUT_FOLDERS[kind];
-  if (!spec) throw new Error(`Unknown output folder kind: ${kind}`);
-
   if (!isSetUp_(ss)) {
     throw new Error("This spreadsheet hasn't been set up yet. Run Orchid Tools > Setup.");
   }
-  const id = getSetting_(spec.key, ss);
+  const id = getSetting_(OUTPUT_FOLDER_KEY, ss);
   if (!id) {
-    throw new Error(`No ${spec.name} folder is configured. Run Orchid Tools > Setup.`);
+    throw new Error("No output folder is configured. Run Orchid Tools > Setup.");
   }
   try {
     return DriveApp.getFolderById(id);
   } catch (err) {
-    throw new Error(`The ${spec.name} folder (${id}) can't be opened. Run Orchid Tools > Setup to recreate it.`);
+    throw new Error(`The output folder (${id}) can't be opened. Run Orchid Tools > Setup to recreate it.`);
   }
 }
 
 /**
  * Menu: Orchid Tools > Setup.
  *
- * Safe to run more than once. Creates the Settings tab and any output folders that are missing or
- * can't be opened (existing, working folders are kept), asks for the Google Site URL, and records
+ * Safe to run more than once. Creates the Settings tab and the output folder if it's missing or
+ * can't be opened (an existing, working folder is kept), asks for the Google Site URL, and records
  * this spreadsheet's ID so the full menu appears.
  */
 function setup() {
@@ -117,23 +108,17 @@ function setup() {
   const ui = SpreadsheetApp.getUi();
   getOrCreateSettingsSheet_(ss);
 
-  // Output folders: keep any that still open; create the rest under one parent folder
-  // next to this spreadsheet.
   const settings = getSettings_(ss);
   const freshCopy = settings.spreadsheetId !== ss.getId();
-  let parent = null;
-  const created = [];
 
-  Object.keys(OUTPUT_FOLDERS).forEach(kind => {
-    const spec = OUTPUT_FOLDERS[kind];
-    // On a fresh copy, folder IDs belong to the sheet it was copied from: always make new ones.
-    if (!freshCopy && settings[spec.key] && canOpenFolder_(settings[spec.key])) return;
-
-    parent = parent || createParentFolder_(ss);
-    const folder = parent.createFolder(spec.name);
-    setSetting_(spec.key, folder.getId(), ss);
-    created.push(spec.name);
-  });
+  // Output folder: keep it if it still opens. On a fresh copy the stored ID belongs to the
+  // sheet it was copied from, so always make a new one.
+  let created = null;
+  const existingId = settings[OUTPUT_FOLDER_KEY];
+  if (freshCopy || !existingId || !canOpenFolder_(existingId)) {
+    created = createOutputFolder_(ss);
+    setSetting_(OUTPUT_FOLDER_KEY, created.getId(), ss);
+  }
 
   // Site URL: optional. Blank keeps the current value.
   const currentUrl = freshCopy ? "" : (settings.siteUrl || "");
@@ -156,7 +141,7 @@ function setup() {
 
   ui.alert(
     "Setup complete",
-    (created.length ? `Created folders: ${created.join(", ")}` + (parent ? ` in "${parent.getName()}".` : ".") : "Existing folders kept.") +
+    (created ? `Created output folder "${created.getName()}".` : "Existing output folder kept.") +
       "\n\nSettings are stored in the hidden Settings tab.",
     ui.ButtonSet.OK
   );
@@ -171,7 +156,7 @@ function canOpenFolder_(id) {
 }
 
 /** Creates "<spreadsheet name> Output" in the spreadsheet's Drive folder (or My Drive). */
-function createParentFolder_(ss) {
+function createOutputFolder_(ss) {
   const name = `${ss.getName()} Output`;
   try {
     const parents = DriveApp.getFileById(ss.getId()).getParents();

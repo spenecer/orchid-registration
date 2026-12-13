@@ -41,7 +41,7 @@ Key/value rows read through `getActiveSpreadsheet()` (avoids PropertiesService s
 
 Keys:
 - `spreadsheetId`: written by `setup()`. If it doesn't match the current ID, the sheet is a fresh copy and the menu shows only **Setup**.
-- `reportsFolderId`, `judgingFolderId`, `labelsFolderId`
+- `outputFolderId`: the one folder all generated files go to. **Clear Last Show** trashes `Entry Labels` files and moves everything else to a `<Society> <Year>` archive subfolder inside it (society and year asked at clear time). See `Archive.js`.
 - `siteUrl` (replaces hardcoded URL in `launchFrontEnd`)
 - `registrationTemplateUrl` (replaces hardcoded link in `Upload Form.html`)
 - Optional template overrides (label templates, judging sheet template)

@@ -34,11 +34,11 @@ The deployed web app serves one page per `page` URL parameter:
 
 On a new copy of the Google Sheet, the **🏷 Orchid Tools** menu shows only **Setup**. Run it once. It:
 
-- creates a `<sheet name> Output` folder next to the spreadsheet, with **Reports**, **Judging Sheets**, and **Labels** subfolders for generated documents;
+- creates a `<sheet name> Output` folder next to the spreadsheet; all generated documents (labels, judging sheets, reports) go there;
 - asks for the show's Google Site URL (used by **Go to Website**);
 - saves these in the hidden `Settings` tab, then shows the full menu.
 
-Setup can be run again at any time (it's at the bottom of the menu) to change the Site URL or recreate a missing folder.
+Setup can be run again at any time (it's at the bottom of the menu) to change the Site URL or recreate a missing output folder.
 
 ## Show workflow
 
@@ -58,6 +58,7 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
 10. **Record special awards.** The Show Chair records special awards on the **Special Awards** page of the Google Site.
 11. **Make society reports.** The Show Chair makes a PDF report for each participating society with **Exhibit Report**.
 12. **Reset for the next show.** If several societies in a judging region share one copy of the Orchid Registration, the Show Chair prepares it for the next show by running **Clear Last Show** and then **Setup Show**.
+    - **Clear Last Show** asks for the society and the show year (blank means this year). It then moves the entry labels to the Drive trash, moves all judging sheets and reports into a `<Society> <Year>` archive folder (e.g. `AOS 2026`) inside the output folder, and clears the registration data and judging team assignments. It shows a summary to confirm first; cancelling at any step changes nothing.
 13. **Adding a new society.** Before running **Setup Show**, the Show Chair must add that society's Classes and Trophy Groups tabs.
     - Classes and Trophy Groups can be changed either in the society's storage tabs before Setup Show, or on the fly in the live tabs. Either way, **make sure Classes and Trophy Groups match.**
     - If classes have already been assigned to a judging team, zero out/delete that team's assignment so it can be reassigned correctly on the Kanban board.

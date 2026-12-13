@@ -25,6 +25,15 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 - [README.md](README.md) is for the git repo: how the system works and the show workflow. Keep it in sync when behavior or menu names change.
 - **To do: help files and a tutorial for end users** (Registrar, Judging Chair, Recording Clerks, Show Chair). These must be hosted on the Google Site, not in a README or other repo markdown.
 
+## Branches and where `clasp push` goes
+
+[.clasp.json](.clasp.json) is tracked, so each branch pushes to its own script:
+
+- `main` → **production** sheet's script. Don't push installer work here; production must not need Setup.
+- `installer` → **sandbox** copy (sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`).
+
+When merging `installer` into `main`, keep `main`'s `scriptId`. Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
+
 ## Active plan
 
 Turning this code into a library plus a duplicable installer sheet, and cleaning up the code. Read [docs/library-installer-plan.md](docs/library-installer-plan.md) before working on that.

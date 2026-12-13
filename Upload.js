@@ -1,7 +1,6 @@
 /**
  * CONFIGURATION
  */
-const MASTER_SHEET_ID = "PRODUCTION_SHEET_ID_REMOVED"; // ID of your master sheet
 const MASTER_TAB_NAME = "Orchid Registration";                   // Tab name in master sheet
 
 /**
@@ -77,7 +76,7 @@ function uploadFile(filename, base64Data) {
 
     const tempSpreadsheet = SpreadsheetApp.openById(convertedFile.id);
     const allSheets = tempSpreadsheet.getSheets();
-    const masterSpreadsheet = SpreadsheetApp.openById(MASTER_SHEET_ID);
+    const masterSpreadsheet = SpreadsheetApp.getActiveSpreadsheet(); // the sheet this script is bound to
 
     let rowsAdded = 0;
 

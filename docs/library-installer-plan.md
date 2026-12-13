@@ -71,11 +71,11 @@ Move the library into a **standalone script project** instead of keeping it boun
 1. **Constants:** `SHEETS = { REG: 'Orchid Registration', CLASSES: 'Classes', ... }` and column-name constants; `"Orchid Registration"` currently appears ~15 times.
 2. **`readTable_(sheetName, requiredCols)`:** returns `{ rows: [{ 'Entry ID': ..., Class: ... }], headers, sheet }` with trimmed values and validated columns. Replaces the ~20 repeats of getDataRange/shift/indexMap/trim, the duplicated `indexMap` / `headerMap_` / `getHeaders_`, and the mixed `indexOf` vs `indexMap` styles. `getData()` and `loadEntries()` then share one entry mapper.
 3. **`findEntryRow_(entryId)`** (or `TextFinder` on the ID column) for `updateVote`, `updateEntryClass`, `assignSpecialAward`, `assignAOSCode`.
-4. **`finalizeDoc_(doc, folderKey)`** returning the URL, using `file.moveTo(folder)` (`addFile`/`removeFile` are deprecated), plus `showLink_(url, label)`. Replaces ~7 copies.
+4. **`finalizeDoc_(doc, folderKey)`** returning the URL, plus `showLink_(url, label)`. Replaces ~7 copies. (Done already: `addFile`/`removeFile` replaced. Template copies use `makeCopy(name, folder)`, new docs use `file.moveTo(folder)`. `addFile` failed silently on copies, which `makeCopy` places beside the template, not in My Drive.)
 5. **Single picker dialog:** one `Picker.html` template + `showPicker_({ title, label, options, serverFn })` replaces the four `choose*Modal` functions (`serverFn` = installer wrapper name).
 6. **Split `Tools.js` (54 KB)** into `Menu.js`, `Labels.js`, `Reports.js`, `JudgingSheets.js`, `DocUtils.js` (placeholder replacement + merge), `Reset.js`.
 7. **`TEMPLATES` constant** for label and judging-sheet template doc IDs, with optional per-install override from Settings.
-8. **Pass `ss` into entry points** (default `getActiveSpreadsheet()`); removes hardcoded `MASTER_SHEET_ID`.
+8. **Pass `ss` into entry points** (default `getActiveSpreadsheet()`). The hardcoded `MASTER_SHEET_ID` in `uploadFile` is already replaced with `getActiveSpreadsheet()`.
 9. **Smaller items:**
    - Delete commented-out blocks and the unused `ui` in `generateJudgingSheet`.
    - Factor the shared "copy columns by header" core out of the three `replaceSociety*_` functions.

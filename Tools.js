@@ -49,7 +49,7 @@ function generatePlantLabels() {
   const templateFile = chooseTemplate();
   if (!templateFile) return;
   // const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-  const outputFile = templateFile.makeCopy("Entry Labels");
+  const outputFile = templateFile.makeCopy("Entry Labels", getOutputFolder_("labels"));
   const outputDoc = DocumentApp.openById(outputFile.getId());
   const body = outputDoc.getBody();
 
@@ -86,10 +86,6 @@ function generatePlantLabels() {
 
   outputDoc.saveAndClose();
   const file = DriveApp.getFileById(outputDoc.getId()); // convert to File
-  getOutputFolder_("labels").addFile(file);
-
-  // (Optional) Remove from root My Drive
-  DriveApp.getRootFolder().removeFile(file);
   const url = file.getUrl();
   const htmlOutput = HtmlService
     .createHtmlOutput(`<p><a href="${url}" target="_blank">Open Labels</a></p>`)
@@ -528,8 +524,7 @@ function generateWinnersReportFromSelection(selection) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  getOutputFolder_("reports").addFile(file);
-  DriveApp.getRootFolder().removeFile(file);
+  file.moveTo(getOutputFolder_("reports"));
 
   return file.getUrl();
 }
@@ -681,8 +676,7 @@ function buildAndCreateReport(options) {
   doc.saveAndClose();
 
   const file = DriveApp.getFileById(doc.getId());
-  getOutputFolder_("reports").addFile(file);
-  DriveApp.getRootFolder().removeFile(file);
+  file.moveTo(getOutputFolder_("reports"));
 
   return file.getUrl();
 }
@@ -950,8 +944,7 @@ function generateEntryTally() {
 
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  getOutputFolder_("reports").addFile(file);
-  DriveApp.getRootFolder().removeFile(file);
+  file.moveTo(getOutputFolder_("reports"));
   const url = file.getUrl();
   const htmlOutput = HtmlService
     .createHtmlOutput(`<p><a href="${url}" target="_blank">${url}</a></p>`)
@@ -1016,7 +1009,7 @@ function generateJudgingSheet(selectedClassOrList) {
     // --- Make a copy of template ---
     const TEMPLATE_DOC_ID = "1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0";
     const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-    const newDocFile = templateFile.makeCopy(`Judging Sheet - Class ${selectedClass}`);
+    const newDocFile = templateFile.makeCopy(`Judging Sheet - Class ${selectedClass}`, getOutputFolder_("judging"));
     const newDoc = DocumentApp.openById(newDocFile.getId());
     const body = newDoc.getBody();
 
@@ -1043,12 +1036,7 @@ function generateJudgingSheet(selectedClassOrList) {
     newDoc.saveAndClose();
 
     createdDocIds.push(newDoc.getId());
-    // Move into the judging sheets folder
     const file = DriveApp.getFileById(newDoc.getId()); // convert to File
-    getOutputFolder_("judging").addFile(file);
-
-    // (Optional) Remove from root My Drive
-    DriveApp.getRootFolder().removeFile(file);
     // If only one document created, display clickable link
     // if (classList.length === 1) {
     //  const url = file.getUrl();
@@ -1404,9 +1392,6 @@ function runSheetsForTeam(teamId) {
     // Rename with team label
     mergedFile.setName(`Judging Sheets - Team ${teamId}`);
 
-    // Move into the judging sheets folder
-    getOutputFolder_("judging").addFile(mergedFile);
-    DriveApp.getRootFolder().removeFile(mergedFile); // optional cleanup
 
     return mergedFile.getUrl();
   }
@@ -1447,10 +1432,6 @@ function runTrophyGroup(trophyGroup) {
     const mergedFile = DriveApp.getFileById(mergedDocId);
     // ---- Rename the document ----
     mergedFile.setName(`Judging Sheet - Trophy Group ${trophyGroup}`);
-    // ---- Move to folder ----
-    getOutputFolder_("judging").addFile(mergedFile);
-    
-    DriveApp.getRootFolder().removeFile(mergedFile); // Remove from root (optional)
     const url = mergedFile.getUrl();
     return url;
   }
@@ -1458,7 +1439,7 @@ function runTrophyGroup(trophyGroup) {
 
 function mergeDocsWithPageBreaks(docIds) {
   const templateDoc = DriveApp.getFileById("1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0"); // Judging Sheet Template for Page Margins
-  const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged");
+  const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged", getOutputFolder_("judging"));
   // Open the new copy as a Document
   const mergedDoc = DocumentApp.openById(mergedDocFile.getId());
   const mergedBody = mergedDoc.getBody();
@@ -1604,8 +1585,7 @@ function generateTeamReport() {
   // Save and log link
   doc.saveAndClose();
   const file = DriveApp.getFileById(doc.getId());
-  getOutputFolder_("reports").addFile(file);
-  DriveApp.getRootFolder().removeFile(file);
+  file.moveTo(getOutputFolder_("reports"));
   const url = file.getUrl();
   Logger.log("Report created: " + url);
   

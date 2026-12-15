@@ -152,8 +152,25 @@ Orchid Shows/
 **What running as the operator means:**
 - Web pages (`USER_DEPLOYING`, anonymous access) run as the operator for every society: all reads and writes, and docs created from pages, happen under the operator's account.
 - Menu actions run as the person clicking; files they generate are owned by them but land in the operator's `Output/` folder.
-- **Quotas are pooled.** All societies' web-page traffic counts against the operator's Apps Script quotas, including the limit of ~30 simultaneous executions per user. Fine for a handful of shows, but worth watching if several shows run judging on the same day.
-- **Continuity.** Everything depends on one account. Consider a dedicated service account (or a Shared Drive for `Orchid Shows/`) rather than a personal or institutional account that could be closed.
+- **Quotas are pooled** (see [Quotas](#quotas) below).
+- **Continuity.** Everything depends on one account. The operator account is a personal Gmail account, so it isn't tied to an employer, but it can't use a Shared Drive: protect it with 2-step verification and recovery options.
+
+### Quotas
+
+Apps Script quotas can't be raised on request; they depend on account type. A personal Gmail account is on the lowest tier. Figures as of 2026-12 (check https://developers.google.com/apps-script/guides/services/quotas):
+
+| Limit | Gmail | Google Workspace |
+|---|---|---|
+| Simultaneous executions per user | 30 | 30 |
+| Run time per execution | 6 min | 6 min |
+| **Documents created per day** | **~250** | ~1,500 |
+| Trigger total run time per day | 90 min | 6 hr |
+
+- Quotas count against whoever the code **runs as**: menu actions → the person clicking; web pages → the operator, for **all societies combined**.
+- **Documents per day is the one to watch.** Keep it low by:
+  - creating **one document per generated output** (done for judging sheets: `buildJudgingDoc_` in [Tools.js](../Tools.js) builds class, trophy-group and team sheets as a single doc; previously a team run created dozens of temporary docs);
+  - keeping heavy generation (reports, judging sheets) on the **menu**, and web pages for light work (votes, Kanban moves, uploads).
+- **If more is needed:** Google Workspace for Nonprofits (free for eligible registered charities, which many orchid societies are) or a paid Workspace account gives Workspace quotas. Moving later means transferring files and redeploying from the new account, so decide before setting up many societies.
 
 ### Manual fallback
 
@@ -167,7 +184,7 @@ For a copy you can't reach with clasp: open its **Extensions → Apps Script**, 
 - [x] **`uploadFile`:** `rowsAdded` accumulates across tabs, so `startRow` is wrong when more than one tab matches.
 - [x] **`uploadFile`:** `appendRow` in a loop is slow; batch with `setValues`.
 - [x] **`runTrophyGroup` uses `ui.alert`,** which throws when called from a web page (Kanban). Worker functions should return or throw; only menu wrappers touch `getUi()`.
-- [x] **Judging sheets leave intermediate docs:** per-class docs (`generateJudgingSheet`) and per-trophy-group docs (inside `runSheetsForTeam`) are never trashed after merging.
+- [x] **Judging sheets leave intermediate docs:** per-class docs (`generateJudgingSheet`) and per-trophy-group docs (inside `runSheetsForTeam`) are never trashed after merging. Now fixed at the source: `buildJudgingDoc_(title, classNames)` repeats the template body once per class in a single doc, so class, trophy group and team each create exactly one document; `mergeDocsWithPageBreaks` and `trashFiles_` are gone. `generateJudgingSheet` now returns a URL (was a list of doc IDs). Class placeholders must be in the template **body**: header/footer are shared by the whole doc.
 - [x] **`updateCount`:** `getRange(2, col, lastRow - 1)` throws on a header-only sheet.
 - [x] **`updateCount`:** no `LockService`, so concurrent edits can get duplicate IDs.
 - [x] **`updateCount`:** `onChange` only runs with an installable trigger, and would double-count alongside `onEdit`.
@@ -181,7 +198,7 @@ For a copy you can't reach with clasp: open its **Extensions → Apps Script**, 
 4. ~~**`finalizeDoc_` / `showLink_`**~~ Done: [DocUtils.js](../DocUtils.js). `finalizeDoc_(doc)` saves, moves to the output folder, returns the URL; `showLink_(url, label)` shows the standard `✅ Open <label>` pop-up (no-op from web pages). Template copies use `makeCopy(name, folder)`.
 5. **Single picker dialog:** one `Picker.html` template + `showPicker_({ title, label, options, serverFn })` replaces the four `choose*Modal` functions (`serverFn` = installer wrapper name).
 6. **Split `Tools.js` (54 KB)** into `Menu.js`, `Labels.js`, `Reports.js`, `JudgingSheets.js`, `DocUtils.js` (placeholder replacement + merge), `Reset.js`.
-7. **`TEMPLATES` constant** for label and judging-sheet template doc IDs, with optional per-install override from Settings.
+7. **`TEMPLATES` constant** for label and judging-sheet template doc IDs, with optional per-install override from Settings. Partly done: `LABEL_TEMPLATES` and `JUDGING_SHEET_TEMPLATE_ID` in [Tools.js](../Tools.js) (judging template ID now in one place); per-install override not yet.
 8. **Pass `ss` into entry points** (default `getActiveSpreadsheet()`). The hardcoded `MASTER_SHEET_ID` in `uploadFile` is already replaced with `getActiveSpreadsheet()`.
 9. **Smaller items:**
    - Delete commented-out blocks and the unused `ui` in `generateJudgingSheet`.

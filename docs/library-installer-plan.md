@@ -10,31 +10,29 @@ Goal: turn the Apps Script code in this repo into a **library**, and make an
 ## Apps Script constraints that drive the split
 
 1. **Triggers don't fire from a library.** `onOpen` / `onEdit` must live in the installer's bound script.
-2. **Menu items and `google.script.run` only call the installer's own functions.** Every menu callback and every server function an HTML page calls needs a one-line wrapper in the installer. Library functions ending in `_` are private and not callable from outside.
+2. **Menu items and `google.script.run` only call the installer's own functions.** Every menu callback and every server function an HTML page calls needs a function in the installer (kept to a fixed set by menu slots and one `run` pass-through; see Split). Library functions ending in `_` are private and not callable from outside.
 3. **Web app belongs to the installer.** `doGet` and the deployment are per installer copy; each copy gets its own `/exec` URL for its Site.
 4. **Library globals are shared by every copy.** Per-install values (folder IDs, URLs) must be stored in the copy and read or passed in, not set as library globals.
-5. **Versioning.** Installers pin a library version; updates require bumping it in each copy. HEAD/development mode only works for users with edit access. Users need at least view access to the library project.
+5. **Versioning.** Installers pin a library version; updates require bumping it in each copy. HEAD/development mode only works for users with edit access **to the library project** (spreadsheet edit access doesn't count), and every library push goes live immediately. Users need at least view access to the library project. Decision: societies use **pinned versions**, updated by the release script (see [Updates and releases](#updates-and-releases-layout-b)); only the sandbox uses HEAD.
 
 ## Split
 
 ### Installer (bound to installer sheet; small)
 - `appsscript.json`: library dependency (e.g. identifier `Orchid`), web-app settings, OAuth scopes, Drive advanced service.
-- `onOpen(e)` → `Orchid.onOpen(e)`; `onEdit(e)` → `Orchid.updateCount(e)`.
+- `onEdit(e)` → `Orchid.updateCount(e)` (`onOpen` is under menu slots below).
 - `doGet(e)` → `return Orchid.doGet(e);`
-- One wrappers file, e.g. `function getData(){ return Orchid.getData(); }` for:
+- **Menu slots** instead of one wrapper per menu item (see [Updates and releases](#updates-and-releases-layout-b)): `onOpen(e)` → `Orchid.buildMenu(e)`, plus fixed `menu1()` … `menu30()` that each call `Orchid.runMenu(n)`.
+- **One pass-through for pages and dialogs** instead of one wrapper per server function: `function run(name, args) { return Orchid.run(name, args); }`. Pages call `google.script.run.run('getData', [...])`; the library checks `name` against an allow-list. That list starts with:
   `getData`, `getVotes`, `updateVote`, `updateEntryClass`, `getSpecialAwards`,
   `assignSpecialAward`, `assignAOSCode`, `assignTrophyGroupToTeam`, `uploadFile`,
   `generateJudgingSheet`, `generateLabels`, `runTrophyGroup`, `runSheetsForTeam`,
-  `generateExhibitReport`, `generateWinnersReportFromSelection`, plus every menu item
-  (`generatePlantLabels`, `chooseClassModal`, `chooseTrophyGroupModal`, `chooseTeamModal`,
-  `generateEntryTally`, `generateTeamReport`, `chooseExhibitModal`,
-  `generateExhibitorReport`, `generateWinnersReport`, `resetJudgingData`,
-  `selectSocietyShow`, `launchFrontEnd`, `setup`).
+  `generateExhibitReport`, `generateWinnersReportFromSelection`.
+- `INSTALLER_VERSION` constant, passed to the library so it can tell a copy its installer is out of date.
 - The sheet structure: tabs, headers, checkboxes, per-society template tabs.
 
 ### Library (everything else)
 - Reports, labels, judging sheets, doc merge, society setup, upload parsing, entry-ID counter, HTML pages.
-- `setup()`: creates the Drive folders and writes their IDs to Settings.
+- `setup()`: creates the `Output/` folder next to the spreadsheet (see [Decision: one operator account](#decision-one-operator-account-owns-and-deploys-everything)) and writes its ID to Settings.
 
 ### Per-install configuration: hidden `Settings` tab
 Key/value rows read through `getActiveSpreadsheet()` (avoids PropertiesService scoping ambiguity inside libraries; travels with the sheet copy).
@@ -58,7 +56,108 @@ Tested with a throwaway standalone library added to the sandbox installer (HEAD 
 Adding the library in `appsscript.json` (`dependencies.libraries`, `version: "0"` + `developmentMode: true`) is the same as **Libraries → +** with **HEAD (Development mode)** in the editor; keep the repo's manifest as the source of truth so `clasp push` doesn't drop it.
 
 ### Recommendation
-Move the library into a **standalone script project** instead of keeping it bound to the production sheet; the production sheet then becomes just another installer copy. Keep installer code in git too (a second clasp folder, e.g. `orchid-installer/`).
+Move the library into a **standalone script project** instead of keeping it bound to the production sheet; the production sheet then becomes just another installer copy. Use **Layout B** below, so installer code is in git too and there is no root clasp project.
+
+## Updates and releases (Layout B)
+
+Model: one person (the service operator) applies updates for every society. Goal: most changes, new menu items included, touch only the library; when copies must change, one script updates them all.
+
+### Repo layout
+
+```
+library/              library code + its own .clasp.json (standalone library project)
+installer/            the one master copy of the installer code + appsscript.json
+fleet/
+  fleet.json          society → { scriptId, deploymentId }
+  sandbox/.clasp.json {"scriptId": "19s3k…", "rootDir": "../../installer"}
+  aos/.clasp.json     {"scriptId": "…",      "rootDir": "../../installer"}
+scripts/release.sh    pushes installer/ to every copy and redeploys
+```
+
+No root `.clasp.json`, so `clasp push` in the repo root does nothing; you always choose a folder on purpose. Each `fleet/<society>/.clasp.json` points `rootDir` at the shared `installer/` code, so there's nothing to copy or swap.
+
+### Menu items without installer changes
+
+The installer has fixed numbered slots; the library owns the real menu:
+
+```js
+// installer/Menu.js: written once
+function onOpen(e) { Orchid.buildMenu(e); }
+function menu1()  { Orchid.runMenu(1); }
+// ... through menu30()
+```
+
+```js
+// library/Menu.js
+const MENU_ = [
+  { label: 'Generate Labels',        fn: generatePlantLabels },
+  { label: 'Judging Sheet by Class', fn: chooseClassModal },
+  // add, rename or reorder here: library-only change
+];
+
+function buildMenu() {
+  const menu = SpreadsheetApp.getUi().createMenu('🏷 Orchid Tools');
+  MENU_.forEach((item, i) => menu.addItem(item.label, 'menu' + (i + 1)));
+  menu.addToUi();
+}
+
+function runMenu(n) { MENU_[n - 1].fn(); }
+```
+
+- Separators and submenus: entries with a type in `MENU_`.
+- Before **Setup** has run (Settings `spreadsheetId` mismatch), `buildMenu` shows only Setup.
+- Page/dialog features use the `run(name, args)` pass-through, so they're library-only too.
+
+**The installer only changes when** you need more than 30 slots, a new trigger, a `doGet` change, or a new OAuth scope.
+
+### Release procedure
+
+1. Library change: `cd library && npx clasp push`, then test on the sandbox (which uses HEAD).
+2. Freeze it: `cd library && npx clasp create-version "<notes>"` → library version N.
+3. Set the library version to N in `installer/appsscript.json` (and bump `INSTALLER_VERSION` if installer code changed).
+4. `scripts/release.sh`: for each society in `fleet/fleet.json`:
+   - `cd fleet/<society> && npx clasp push`
+   - `npx clasp create-deployment --deploymentId <id>` (check the exact subcommand for the installed clasp version; older: `clasp deploy -i <id>`). Redeploying the **existing** deployment keeps the `/exec` URL, so Site embeds don't break.
+5. Roll back: set the previous version number in step 3 and run the script again.
+
+Because the release script writes the library version into every copy, pinned versions cost nothing extra per release, and societies only need **view** access to the library. Work-in-progress library pushes never reach them.
+
+### Installer version check
+
+The installer passes `INSTALLER_VERSION` to the library (e.g. in `buildMenu` and `run`). If it's older than the library requires, the library shows "This sheet's installer needs updating" instead of failing on a missing slot or wrapper. This catches a copy the release script missed or couldn't reach.
+
+### One-time requirements
+
+- **Apps Script API turned on** for your account (script.google.com → Settings); clasp needs it.
+- **Library shared with each society's accounts** (view access) in the library project's own sharing settings. Menu items run as the person clicking, so anyone who uses the menu needs it.
+- **Record each copy** in `fleet/fleet.json` and add its `fleet/<society>/.clasp.json` when you set it up.
+
+### Decision: one operator account owns and deploys everything
+
+The operator sets up every society's spreadsheet and Site, deploys every web app, and applies every update. People get access by sharing, not ownership.
+
+**Drive layout, one folder per society, owned by the operator:**
+
+```
+Orchid Shows/
+  <Society>/
+    <Society> Orchid Show      ← copy of the installer sheet (bound installer script)
+    Output/                    ← outputFolderId; generated docs + yearly archive subfolders
+```
+
+- `setup()` creates `Output/` in the **same parent folder as the spreadsheet** (not My Drive root), so each society's files stay together.
+- Share the **society folder** with that society's people (editor for Registrar / Show Chair / clerks who use the menu, since menu actions write to the sheet and `Output/`). Sharing the folder covers the sheet and its output.
+- Share the **library** (view) with the same people.
+
+**What running as the operator means:**
+- Web pages (`USER_DEPLOYING`, anonymous access) run as the operator for every society: all reads and writes, and docs created from pages, happen under the operator's account.
+- Menu actions run as the person clicking; files they generate are owned by them but land in the operator's `Output/` folder.
+- **Quotas are pooled.** All societies' web-page traffic counts against the operator's Apps Script quotas, including the limit of ~30 simultaneous executions per user. Fine for a handful of shows, but worth watching if several shows run judging on the same day.
+- **Continuity.** Everything depends on one account. Consider a dedicated service account (or a Shared Drive for `Orchid Shows/`) rather than a personal or institutional account that could be closed.
+
+### Manual fallback
+
+For a copy you can't reach with clasp: open its **Extensions → Apps Script**, paste in the files from `installer/`, set the library version, save, then **Deploy → Manage deployments → Edit → New version**.
 
 ## Bugs to fix
 
@@ -97,5 +196,6 @@ Move the library into a **standalone script project** instead of keeping it boun
 1. Fix the top-level `folder` problem and add the `Settings` tab + `setup()`.
 2. Extract `readTable_` and `finalizeDoc_`, plus the other bug fixes.
 3. ~~Prove the HtmlService-in-library pattern with one page.~~ Done (see Verified above).
-4. Move to the library/installer layout: library becomes standalone; installer gets wrappers, triggers, `doGet`, `appsscript.json`.
-5. Duplicate the installer, run Setup, deploy, wire up a test Site.
+4. Move to Layout B: library becomes standalone in `library/`; `installer/` gets menu slots, the `run` pass-through, triggers, `doGet`, `appsscript.json`, `INSTALLER_VERSION`.
+5. Add `fleet/` (sandbox first) and `scripts/release.sh`; do one full release to the sandbox.
+6. Duplicate the installer, run Setup, deploy, wire up a test Site.

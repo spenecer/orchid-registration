@@ -1,6 +1,6 @@
 # Orchid Show Registration
 
-Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites.
+Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites.  This project initially developed using ChatGPT before switching over to Claude for re-packaging into a distributable version.
 
 > End-user help and the step-by-step tutorial live on the show's Google Site, not in this repository. This README describes how the system is put together and how a show runs through it.
 
@@ -11,6 +11,8 @@ Registration, judging, and reporting for orchid shows, built on Google Sheets, G
 | **Entry spreadsheet** | An Excel file that exhibitors fill in with their entries. [Blank template](https://docs.google.com/spreadsheets/d/15h_P3YDb2C03B1J9s-ZkD50ctyip7_Fo/edit) | Registrar, exhibitors |
 | **Backend** | A Google Sheet that acts as the database, with the Apps Script in this repo bound to it. The **🏷 Orchid Tools** menu runs labels, judging sheets, reports, and show setup. | Registrar, Show Chair |
 | **Frontend** | A Google Site that embeds the script's web apps. | Registrar, Judging Chair, Recording Clerks, Show Chair |
+
+**Demo:** the [Orchid Show Sandbox](https://sites.google.com/view/orchid-show-sandbox) Google Site is a working demo that runs on the sandbox copy. The sandbox uses the library's latest pushed code, so library changes show up on the demo after `npm run library:push`; installer changes need `npm run release sandbox` (see [docs/pushing-updates.md](docs/pushing-updates.md)).
 
 ### Web app pages
 

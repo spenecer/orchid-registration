@@ -3,8 +3,10 @@
 Goal: turn the Apps Script code in this repo into a **library**, and make an
 **installer sheet** that anyone can duplicate to stand up a new show.
 
-- Library source today: script bound to sheet `PRODUCTION_SHEET_ID_REMOVED` (this repo, via clasp).
-- Installer sheet: `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`.
+- Library: standalone Apps Script project **Orchid Library**, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`, code in [library/](../library/).
+- Installer: [installer/](../installer/), pushed to each society's spreadsheet by [scripts/release.js](../scripts/release.js). How to push updates: [pushing-updates.md](pushing-updates.md).
+- Production sheet `PRODUCTION_SHEET_ID_REMOVED` (on `main`) still has the old all-in-one script until it's migrated to an installer copy.
+- Installer template / sandbox sheet: `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`.
 - Install flow: duplicate the installer sheet → run Setup (creates Drive folders, records IDs) → deploy the web app → build the Google Site and embed the web-app URLs (manual).
 
 ## Apps Script constraints that drive the split
@@ -17,21 +19,15 @@ Goal: turn the Apps Script code in this repo into a **library**, and make an
 
 ## Split
 
-### Installer (bound to installer sheet; small)
-- `appsscript.json`: library dependency (e.g. identifier `Orchid`), web-app settings, OAuth scopes, Drive advanced service.
-- `onEdit(e)` → `Orchid.updateCount(e)` (`onOpen` is under menu slots below).
-- `doGet(e)` → `return Orchid.doGet(e);`
-- **Menu slots** instead of one wrapper per menu item (see [Updates and releases](#updates-and-releases-layout-b)): `onOpen(e)` → `Orchid.buildMenu(e)`, plus fixed `menu1()` … `menu30()` that each call `Orchid.runMenu(n)`.
-- **One pass-through for pages and dialogs** instead of one wrapper per server function: `function run(name, args) { return Orchid.run(name, args); }`. Pages call `google.script.run.run('getData', [...])`; the library checks `name` against an allow-list. That list starts with:
-  `getData`, `getVotes`, `updateVote`, `updateEntryClass`, `getSpecialAwards`,
-  `assignSpecialAward`, `assignAOSCode`, `assignTrophyGroupToTeam`, `uploadFile`,
-  `generateJudgingSheet`, `generateLabels`, `runTrophyGroup`, `runSheetsForTeam`,
-  `generateExhibitReport`, `generateWinnersReportFromSelection`.
-- `INSTALLER_VERSION` constant, passed to the library so it can tell a copy its installer is out of date.
+### Installer (bound to installer sheet; small): done, [installer/](../installer/)
+- [installer/Code.js](../installer/Code.js) is the whole installer: `INSTALLER_VERSION`, `onOpen` → `Orchid.buildMenu`, `onEdit` (assigns Entry IDs itself, without calling the library: loading the library on every edit made the ID appear a few seconds late), `doGet` → `Orchid.doGet`, `run(name, args)` → `Orchid.run`, and `menu1()` … `menu30()` → `Orchid.runMenu(n)`. Each passes `INSTALLER_VERSION` to the library.
+- [installer/appsscript.json](../installer/appsscript.json): library dependency (identifier `Orchid`), web-app settings, Drive advanced service. The release script sets the library version per copy.
+- **Pages and dialogs** call the server through `orchid.run` ([library/Server.html](../library/Server.html)), a drop-in for `google.script.run` that sends every call through the installer's single `run()`. The library allows only names listed in `API_` ([library/Api.js](../library/Api.js)).
 - The sheet structure: tabs, headers, checkboxes, per-society template tabs.
 
 ### Library (everything else)
-- Reports, labels, judging sheets, doc merge, society setup, upload parsing, entry-ID counter, HTML pages.
+- Reports, labels, judging sheets, society setup, upload parsing, entry-ID counter, HTML pages: everything in [library/](../library/).
+- [library/Menu.js](../library/Menu.js): the menu (`MENU_`, `buildMenu`, `runMenu`). [library/Api.js](../library/Api.js): `run`, `API_`, `doGet`, `include`, installer version check.
 - `setup()`: creates the `Output/` folder next to the spreadsheet (see [Decision: one operator account](#decision-one-operator-account-owns-and-deploys-everything)) and writes its ID to Settings.
 
 ### Per-install configuration: hidden `Settings` tab
@@ -56,81 +52,45 @@ Tested with a throwaway standalone library added to the sandbox installer (HEAD 
 Adding the library in `appsscript.json` (`dependencies.libraries`, `version: "0"` + `developmentMode: true`) is the same as **Libraries → +** with **HEAD (Development mode)** in the editor; keep the repo's manifest as the source of truth so `clasp push` doesn't drop it.
 
 ### Recommendation
-Move the library into a **standalone script project** instead of keeping it bound to the production sheet; the production sheet then becomes just another installer copy. Use **Layout B** below, so installer code is in git too and there is no root clasp project.
+Done: the library is a **standalone script project** in [library/](../library/) (Layout B below). The production sheet becomes just another installer copy when it's migrated.
 
 ## Updates and releases (Layout B)
 
 Model: one person (the service operator) applies updates for every society. Goal: most changes, new menu items included, touch only the library; when copies must change, one script updates them all.
 
-### Repo layout
+### Repo layout (done)
 
 ```
-library/              library code + its own .clasp.json (standalone library project)
-installer/            the one master copy of the installer code + appsscript.json
-fleet/
-  fleet.json          society → { scriptId, deploymentId }
-  sandbox/.clasp.json {"scriptId": "19s3k…", "rootDir": "../../installer"}
-  aos/.clasp.json     {"scriptId": "…",      "rootDir": "../../installer"}
-scripts/release.sh    pushes installer/ to every copy and redeploys
+library/              library code + .clasp.json (standalone Orchid Library project)
+installer/            the one master copy of the installer: Code.js + appsscript.json
+fleet/fleet.json      libraryVersion + each copy: { scriptId, deploymentId, library? }
+scripts/release.js    builds build/<copy>/ from installer/ and pushes + redeploys each copy
+build/                generated by release.js (git-ignored)
 ```
 
-No root `.clasp.json`, so `clasp push` in the repo root does nothing; you always choose a folder on purpose. Each `fleet/<society>/.clasp.json` points `rootDir` at the shared `installer/` code, so there's nothing to copy or swap.
+No root `.clasp.json`, so `clasp push` in the repo root does nothing; you always choose what to push. Instead of a `.clasp.json` per society, `release.js` builds `build/<copy>/` with that copy's script ID and library version (a shared `installer/appsscript.json` can't hold HEAD for the sandbox and a pinned version for societies at the same time).
 
-### Menu items without installer changes
+### Menu items without installer changes (done)
 
-The installer has fixed numbered slots; the library owns the real menu:
-
-```js
-// installer/Menu.js: written once
-function onOpen(e) { Orchid.buildMenu(e); }
-function menu1()  { Orchid.runMenu(1); }
-// ... through menu30()
-```
-
-```js
-// library/Menu.js
-const MENU_ = [
-  { label: 'Generate Labels',        fn: generatePlantLabels },
-  { label: 'Judging Sheet by Class', fn: chooseClassModal },
-  // add, rename or reorder here: library-only change
-];
-
-function buildMenu() {
-  const menu = SpreadsheetApp.getUi().createMenu('🏷 Orchid Tools');
-  MENU_.forEach((item, i) => menu.addItem(item.label, 'menu' + (i + 1)));
-  menu.addToUi();
-}
-
-function runMenu(n) { MENU_[n - 1].fn(); }
-```
-
-- Separators and submenus: entries with a type in `MENU_`.
-- Before **Setup** has run (Settings `spreadsheetId` mismatch), `buildMenu` shows only Setup.
-- Page/dialog features use the `run(name, args)` pass-through, so they're library-only too.
+The installer has fixed numbered slots `menu1()` … `menu30()`; the library owns the real menu in [library/Menu.js](../library/Menu.js). Slot *n* runs `MENU_[n - 1]`, so adding, renaming or reordering items is a library-only change. Before **Setup** has run, `buildMenu` shows only Setup. Page and dialog features go through `run(name, args)`, so they're library-only too (add the name to `API_`).
 
 **The installer only changes when** you need more than 30 slots, a new trigger, a `doGet` change, or a new OAuth scope.
 
 ### Release procedure
 
-1. Library change: `cd library && npx clasp push`, then test on the sandbox (which uses HEAD).
-2. Freeze it: `cd library && npx clasp create-version "<notes>"` → library version N.
-3. Set the library version to N in `installer/appsscript.json` (and bump `INSTALLER_VERSION` if installer code changed).
-4. `scripts/release.sh`: for each society in `fleet/fleet.json`:
-   - `cd fleet/<society> && npx clasp push`
-   - `npx clasp create-deployment --deploymentId <id>` (check the exact subcommand for the installed clasp version; older: `clasp deploy -i <id>`). Redeploying the **existing** deployment keeps the `/exec` URL, so Site embeds don't break.
-5. Roll back: set the previous version number in step 3 and run the script again.
+See [pushing-updates.md](pushing-updates.md) for the step-by-step. In short: push the library and test on the sandbox (HEAD) → `create-version` → set `libraryVersion` in `fleet/fleet.json` → `npm run release` (push + redeploy every copy, keeping each `/exec` URL). Roll back by setting the previous version and releasing again.
 
 Because the release script writes the library version into every copy, pinned versions cost nothing extra per release, and societies only need **view** access to the library. Work-in-progress library pushes never reach them.
 
 ### Installer version check
 
-The installer passes `INSTALLER_VERSION` to the library (e.g. in `buildMenu` and `run`). If it's older than the library requires, the library shows "This sheet's installer needs updating" instead of failing on a missing slot or wrapper. This catches a copy the release script missed or couldn't reach.
+The installer passes `INSTALLER_VERSION` to the library in every call. If it's older than `MIN_INSTALLER_VERSION_` ([library/Api.js](../library/Api.js)), the library shows "This sheet's installer needs updating" instead of failing on a missing slot or wrapper. This catches a copy the release script missed or couldn't reach.
 
 ### One-time requirements
 
 - **Apps Script API turned on** for your account (script.google.com → Settings); clasp needs it.
 - **Library shared with each society's accounts** (view access) in the library project's own sharing settings. Menu items run as the person clicking, so anyone who uses the menu needs it.
-- **Record each copy** in `fleet/fleet.json` and add its `fleet/<society>/.clasp.json` when you set it up.
+- **Record each copy** in `fleet/fleet.json` when you set it up (see [pushing-updates.md](pushing-updates.md)).
 
 ### Decision: one operator account owns and deploys everything
 
@@ -168,7 +128,7 @@ Apps Script quotas can't be raised on request; they depend on account type. A pe
 
 - Quotas count against whoever the code **runs as**: menu actions → the person clicking; web pages → the operator, for **all societies combined**.
 - **Documents per day is the one to watch.** Keep it low by:
-  - creating **one document per generated output** (done for judging sheets: `buildJudgingDoc_` in [Tools.js](../Tools.js) builds class, trophy-group and team sheets as a single doc; previously a team run created dozens of temporary docs);
+  - creating **one document per generated output** (done for judging sheets: `buildJudgingDoc_` in [Tools.js](../library/Tools.js) builds class, trophy-group and team sheets as a single doc; previously a team run created dozens of temporary docs);
   - keeping heavy generation (reports, judging sheets) on the **menu**, and web pages for light work (votes, Kanban moves, uploads).
 - **If more is needed:** Google Workspace for Nonprofits (free for eligible registered charities, which many orchid societies are) or a paid Workspace account gives Workspace quotas. Moving later means transferring files and redeploying from the new account, so decide before setting up many societies.
 
@@ -192,13 +152,13 @@ For a copy you can't reach with clasp: open its **Extensions → Apps Script**, 
 
 ## Cleanup
 
-1. ~~**Constants:**~~ Done: `SHEETS` in [Tables.js](../Tables.js); all `getSheetByName` calls use it.
-2. ~~**`readTable_`**~~ Done: [Tables.js](../Tables.js). Returns `{ sheet, headers, col, rows }`; rows are objects keyed by trimmed header with trimmed strings, blank rows skipped, `_row` for writes; missing tab/columns throw. `readEntries_()` is the shared entry mapper for `getData()` and `loadEntries()`. Not migrated (they read a user selection or a single column): `generatePlantLabels`, `generateExhibitorReport`, `updateCount`, `uploadFile`, and `MultipleSociety.js` (item 9).
+1. ~~**Constants:**~~ Done: `SHEETS` in [Tables.js](../library/Tables.js); all `getSheetByName` calls use it.
+2. ~~**`readTable_`**~~ Done: [Tables.js](../library/Tables.js). Returns `{ sheet, headers, col, rows }`; rows are objects keyed by trimmed header with trimmed strings, blank rows skipped, `_row` for writes; missing tab/columns throw. `readEntries_()` is the shared entry mapper for `getData()` and `loadEntries()`. Not migrated (they read a user selection or a single column): `generatePlantLabels`, `generateExhibitorReport`, `updateCount`, `uploadFile`, and `MultipleSociety.js` (item 9).
 3. ~~**`findEntryRow_`**~~ Done: `findEntryRow_(entryId, cols)` + `setCell_()`; used by `updateVote`, `updateEntryClass` (which now throw "Entry N was not found" instead of failing silently). `assignSpecialAward` / `assignAOSCode` keep their return contracts.
-4. ~~**`finalizeDoc_` / `showLink_`**~~ Done: [DocUtils.js](../DocUtils.js). `finalizeDoc_(doc)` saves, moves to the output folder, returns the URL; `showLink_(url, label)` shows the standard `✅ Open <label>` pop-up (no-op from web pages). Template copies use `makeCopy(name, folder)`.
-5. **Single picker dialog:** one `Picker.html` template + `showPicker_({ title, label, options, serverFn })` replaces the four `choose*Modal` functions (`serverFn` = installer wrapper name).
-6. **Split `Tools.js` (54 KB)** into `Menu.js`, `Labels.js`, `Reports.js`, `JudgingSheets.js`, `DocUtils.js` (placeholder replacement + merge), `Reset.js`.
-7. **`TEMPLATES` constant** for label and judging-sheet template doc IDs, with optional per-install override from Settings. Partly done: `LABEL_TEMPLATES` and `JUDGING_SHEET_TEMPLATE_ID` in [Tools.js](../Tools.js) (judging template ID now in one place); per-install override not yet.
+4. ~~**`finalizeDoc_` / `showLink_`**~~ Done: [DocUtils.js](../library/DocUtils.js). `finalizeDoc_(doc)` saves, moves to the output folder, returns the URL; `showLink_(url, label)` shows the standard `✅ Open <label>` pop-up (no-op from web pages). Template copies use `makeCopy(name, folder)`.
+5. **Single picker dialog:** one `Picker.html` template + `showPicker_({ title, label, options, serverFn })` replaces the four `choose*Modal` functions (`serverFn` = a name in `API_`).
+6. **Split `Tools.js`** (`Menu.js` done) into `Labels.js`, `Reports.js`, `JudgingSheets.js`, `DocUtils.js` (placeholder replacement + merge), `Reset.js`.
+7. **`TEMPLATES` constant** for label and judging-sheet template doc IDs, with optional per-install override from Settings. Partly done: `LABEL_TEMPLATES` and `JUDGING_SHEET_TEMPLATE_ID` in [Tools.js](../library/Tools.js) (judging template ID now in one place); per-install override not yet.
 8. **Pass `ss` into entry points** (default `getActiveSpreadsheet()`). The hardcoded `MASTER_SHEET_ID` in `uploadFile` is already replaced with `getActiveSpreadsheet()`.
 9. **Smaller items:**
    - Delete commented-out blocks and the unused `ui` in `generateJudgingSheet`.
@@ -213,6 +173,6 @@ For a copy you can't reach with clasp: open its **Extensions → Apps Script**, 
 1. Fix the top-level `folder` problem and add the `Settings` tab + `setup()`.
 2. Extract `readTable_` and `finalizeDoc_`, plus the other bug fixes.
 3. ~~Prove the HtmlService-in-library pattern with one page.~~ Done (see Verified above).
-4. Move to Layout B: library becomes standalone in `library/`; `installer/` gets menu slots, the `run` pass-through, triggers, `doGet`, `appsscript.json`, `INSTALLER_VERSION`.
-5. Add `fleet/` (sandbox first) and `scripts/release.sh`; do one full release to the sandbox.
+4. ~~Move to Layout B~~ Done: library standalone in `library/`; `installer/` has menu slots, the `run` pass-through, triggers, `doGet`, `appsscript.json`, `INSTALLER_VERSION`.
+5. ~~Add `fleet/` and the release script~~ Done (`scripts/release.js`). Next: push to the sandbox and test (see [pushing-updates.md](pushing-updates.md), "First time").
 6. Duplicate the installer, run Setup, deploy, wire up a test Site.

@@ -1,31 +1,3 @@
-function onOpen(e) {
-  const ui = SpreadsheetApp.getUi();
-  const menu = ui.createMenu("🏷 Orchid Tools");
-
-  // A fresh copy (or a sheet that was never set up) only gets Setup.
-  if (!isSetUp_()) {
-    menu.addItem("Setup", "setup").addToUi();
-    return;
-  }
-
-  menu
-    .addItem("Generate Labels", "generatePlantLabels")
-    .addItem("Judging Sheet by Class", "chooseClassModal")
-    .addItem("Judging Sheet by Trophy Group", "chooseTrophyGroupModal")
-    .addItem("Judging Sheets by Team", "chooseTeamModal")
-    .addItem("Class and Trophy Group Report", "generateEntryTally")
-    .addItem("Judging Teams Report", "generateTeamReport")
-    .addItem("Exhibit Report", "chooseExhibitModal")
-    .addItem("Exhibitor Report", "generateExhibitorReport")
-    .addItem("Winners Report", "generateWinnersReport")
-    .addItem("Clear Last Show", "resetJudgingData")
-    .addItem("Setup Show", "selectSocietyShow")
-    .addItem("Go to Website", "launchFrontEnd")
-    .addSeparator()
-    .addItem("Setup", "setup")
-    .addToUi();
-}
-
 /**
  * Built-in label templates: Google Docs in the Content folder.
  * Any other Google Doc in that folder whose name contains "Label" is also offered (see README).
@@ -61,6 +33,7 @@ function generatePlantLabels() {
   const templates = listLabelTemplates_();
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -79,7 +52,7 @@ function generatePlantLabels() {
         const val = document.getElementById('templateSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Labels…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Labels</a>';
@@ -290,6 +263,7 @@ function generateWinnersReport() {
   ].join("");
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; margin-top: 5px; }
@@ -312,7 +286,7 @@ function generateWinnersReport() {
         document.getElementById("status").textContent =
           "Generating Winners Report…";
 
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             document.getElementById("status").innerHTML =
               '✅ ' + '<a href="' + url + '" target="_blank">Open Winners Report</a>';
@@ -833,6 +807,7 @@ function chooseExhibitModal() {
 
   // Build HTML
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -851,7 +826,7 @@ function chooseExhibitModal() {
         const val = document.getElementById('exhibitSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Exhibit Report…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Exhibit Report</a>';
@@ -883,6 +858,7 @@ function chooseClassModal() {
 
   // Build HTML for dropdown
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -902,7 +878,7 @@ function chooseClassModal() {
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheet…";
 
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (!url) {
               resultDiv.textContent = '❌ No document was created (no entries in this class).';
@@ -947,6 +923,7 @@ function chooseTrophyGroupModal() {
   }));
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; }
@@ -966,7 +943,7 @@ function chooseTrophyGroupModal() {
         const val = document.getElementById('tgSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheets…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Trophy Group Judging Sheets</a>';
@@ -997,6 +974,7 @@ function chooseTeamModal() {
   }
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; margin-top: 5px; }
@@ -1015,7 +993,7 @@ function chooseTeamModal() {
         const val = document.getElementById('teamSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheets…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Team Judging Sheets</a>';

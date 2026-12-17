@@ -1,6 +1,6 @@
 # Orchid
 
-Google Apps Script for orchid show registration and judging, pushed with clasp (`npx clasp push`).
+Google Apps Script for orchid show registration and judging, split into a shared library ([library/](library/)) and a small installer in each society's spreadsheet ([installer/](installer/)), pushed with clasp. How to push: [docs/pushing-updates.md](docs/pushing-updates.md).
 
 ## System overview
 
@@ -15,7 +15,7 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 ## Naming rules (code must respect these)
 
 - **Columns are matched by header name, never by position.** Users may reorder or resize columns; code must not depend on column order or width. Header names are fixed and must not be changed.
-- **Required tab names are fixed**, in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`. The Google Sheet also has a hidden `Settings` tab (key/value per-install config, see [Settings.js](Settings.js)); it is not in the Excel file.
+- **Required tab names are fixed**, in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`. The Google Sheet also has a hidden `Settings` tab (key/value per-install config, see [Settings.js](library/Settings.js)); it is not in the Excel file.
 - **Society/show schedule tabs** (storage only, not part of the database) may have any name that doesn't start with a required tab name. Convention: society or show name first, then the type, e.g. `AOS Classes`, `AOS Trophy Group`, `AOS Special Awards`. `selectSocietyShow` relies on this suffix pattern.
 - **`Special Awards` must always include the award `Pulled for AOS Judging`** (exact text), in the live tab and in every society's Special Awards storage tab. `Special Awards.html` and `Special.js` match on it.
 - **AOS column** in entries is `Y` or `N`.
@@ -28,18 +28,21 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 
 ## Branches and where `clasp push` goes
 
-[.clasp.json](.clasp.json) is tracked, so each branch pushes to its own script:
+- `main` → **production** sheet's script, still the old all-in-one layout with a root `.clasp.json`. Don't push installer work there; production must not need Setup until it's migrated to an installer copy.
+- `installer` → Layout B, no root `.clasp.json`:
+  - `library/.clasp.json` → **Orchid Library** (standalone, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`). `npm run library:push`.
+  - [fleet/fleet.json](fleet/fleet.json) → every installer copy. `sandbox` is sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`, and uses library HEAD. `npm run sandbox:push`; `npm run release` for all copies.
 
-- `main` → **production** sheet's script. Don't push installer work here; production must not need Setup.
-- `installer` → **sandbox** copy (sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`).
-
-When merging `installer` into `main`, keep `main`'s `scriptId`. Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
+When merging `installer` into `main`, production becomes a `fleet.json` entry instead of a root `.clasp.json`. Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
 
 ## Code conventions
 
-- Read tabs with `readTable_(SHEETS.X, requiredCols)` from [Tables.js](Tables.js); never hardcode a tab name or a column position.
-- Finish generated docs with `finalizeDoc_` / `showLink_` ([DocUtils.js](DocUtils.js)); all output goes to the one output folder.
-- Functions called from web pages (`google.script.run`) must not call `SpreadsheetApp.getUi()`; throw errors instead.
+- Read tabs with `readTable_(SHEETS.X, requiredCols)` from [Tables.js](library/Tables.js); never hardcode a tab name or a column position.
+- Finish generated docs with `finalizeDoc_` / `showLink_` ([DocUtils.js](library/DocUtils.js)); all output goes to the one output folder.
+- Functions called from web pages or dialogs must not call `SpreadsheetApp.getUi()`; throw errors instead.
+- Pages and dialogs call the server with `orchid.run` (not `google.script.run`): pages include `<?!= include("Server") ?>`, inline dialogs start with `${include("Server")}`. Every server function they call must be listed in `API_` in [Api.js](library/Api.js).
+- New menu items go in `MENU_` in [Menu.js](library/Menu.js); keep it within the installer's 30 slots.
+- Keep [installer/Code.js](installer/Code.js) stable. If it changes, bump `INSTALLER_VERSION`, and raise `MIN_INSTALLER_VERSION_` in Api.js if the library depends on the change.
 
 ## Active plan
 

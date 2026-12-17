@@ -137,7 +137,7 @@ function setup() {
   }
 
   setSetting_("spreadsheetId", ss.getId(), ss);
-  onOpen(); // rebuild the menu now that setup is done
+  buildMenu(); // rebuild the menu now that setup is done
 
   ui.alert(
     "Setup complete",

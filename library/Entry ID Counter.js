@@ -1,6 +1,7 @@
 /**
  * Assigns Entry IDs for new rows where Entry Name is filled and Entry ID is empty.
- * Can be called from onEdit or directly with a sheet and range.
+ * Used by the uploader. Typing in the sheet is handled by the installer's own onEdit
+ * (installer/Code.js), which applies the same rule without loading the library; keep them in step.
  *
  * Entry IDs are max(existing numeric ID) + 1. A document lock serializes concurrent edits so two
  * people adding entries at the same time can't get the same ID.
@@ -69,7 +70,4 @@ function assignEntryIds_(sheet, startRow, numRows, entryIdCol, entryNameCol) {
   entryIdRange.setValues(newIds);
 }
 
-function onEdit(e) {
-  updateCount(e);
-}
 

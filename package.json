@@ -1,10 +1,13 @@
 {
   "name": "orchid",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Orchid show registration: Apps Script library + installer",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "library:push": "cd library && clasp push --force",
+    "library:version": "cd library && clasp create-version",
+    "sandbox:push": "node scripts/release.js --no-deploy sandbox",
+    "release": "node scripts/release.js",
+    "release:dry-run": "node scripts/release.js --dry-run"
   },
   "keywords": [],
   "author": "",

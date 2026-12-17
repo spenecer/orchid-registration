@@ -1,0 +1,25 @@
+<script>
+  /**
+   * orchid.run works like google.script.run, but sends every call through the installer's
+   * single run(name, args) function, which passes it to the library. Pages and dialogs write
+   *   orchid.run.withSuccessHandler(f).withFailureHandler(g).getData(...)
+   * exactly as they would with google.script.run. Server functions must be listed in API_
+   * (library/Api.js).
+   */
+  var orchid = {
+    get run() {
+      function wrap(runner) {
+        return new Proxy({}, {
+          get: function (_, name) {
+            if (typeof name !== "string") return undefined;
+            if (name.indexOf("with") === 0) {
+              return function () { return wrap(runner[name].apply(runner, arguments)); };
+            }
+            return function () { return runner.run(name, Array.prototype.slice.call(arguments)); };
+          }
+        });
+      }
+      return wrap(google.script.run);
+    }
+  };
+</script>

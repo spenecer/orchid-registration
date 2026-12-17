@@ -1,0 +1,177 @@
+# Pushing updates
+
+Step-by-step instructions for the operator: the one Google account that owns, deploys and updates every society's Orchid spreadsheet. Background and design decisions are in [library-installer-plan.md](library-installer-plan.md).
+
+## How it fits together
+
+| Part | Where | What it holds | How it's updated |
+|---|---|---|---|
+| **Orchid Library** | Standalone Apps Script project, code in [library/](../library/) | All the code: menu, reports, labels, judging sheets, web pages | `npm run library:push`, then a numbered **version** |
+| **Installer** | Bound to each society's spreadsheet, code in [installer/](../installer/) | Only triggers, `doGet`, `run()`, `menu1`…`menu30`, and which library version to use | `npm run release` pushes it to every copy |
+| **Fleet list** | [fleet/fleet.json](../fleet/fleet.json) | The library version societies use, and each copy's script ID and web app deployment ID | Edit by hand |
+
+- The **sandbox** copy uses the library's latest pushed code (HEAD), so library changes show up there as soon as you push.
+- **Society** copies use a numbered library version. They don't change until you run a release.
+- Run every command below from the repo root (`~/code/orchid`), on the `installer` branch.
+
+## One-time setup on your computer
+
+1. Install the tools (once per computer):
+
+   ```bash
+   npm install
+   ```
+
+2. Log clasp in as the operator account:
+
+   ```bash
+   npx clasp login
+   ```
+
+3. Check that clasp is using the operator account:
+
+   ```bash
+   npx clasp show-authorized-user
+   ```
+
+4. Turn on the **Google Apps Script API** for the operator account at https://script.google.com/home/usersettings. clasp can't push without it.
+
+## First time: test the split on the sandbox
+
+Do this once, before releasing to any society.
+
+1. Push the library:
+
+   ```bash
+   npm run library:push
+   ```
+
+2. Push the installer to the sandbox:
+
+   ```bash
+   npm run sandbox:push
+   ```
+
+3. Open the sandbox spreadsheet and reload the page. **Orchid Tools** should appear after a few seconds. The first time you use a menu item, Google asks you to authorize the script. Allow it.
+4. Try every menu item, including **Setup**, the judging sheets and the reports. Also type a new Entry Name in **Orchid Registration** and check that it gets an Entry ID.
+5. Deploy the sandbox web app as a numbered deployment so releases can update it:
+   1. In the sandbox spreadsheet, open **Extensions → Apps Script**.
+   2. Choose **Deploy → New deployment**, then the gear icon → **Web app**.
+   3. Set **Execute as: Me** and **Who has access: Anyone**, then **Deploy**.
+   4. Copy the **Deployment ID** into `"deploymentId"` for `sandbox` in [fleet/fleet.json](../fleet/fleet.json).
+   5. Copy the **Web app URL** (it ends in `/exec`). Each page is that URL plus `?page=upload`, `?page=ribbon`, `?page=kanban` or `?page=special`.
+6. Open each of the four pages and check that it loads and saves (a vote, a Kanban move, a special award, an upload). Point the sandbox Google Site's embeds at these URLs. This is the last time the URLs change; releases keep them.
+
+If something fails, see [Troubleshooting](#troubleshooting).
+
+## Routine update: a change to the library
+
+Most changes are library-only: fixes, report changes, **new menu items** and **new page features**.
+
+1. Edit the code in `library/`:
+   - **New menu item:** add a line to `MENU_` in [library/Menu.js](../library/Menu.js). The list can have up to 30 entries (separators count).
+   - **New server function for a page or dialog:** add its name to `API_` in [library/Api.js](../library/Api.js). Call it from the page with `orchid.run`, exactly like `google.script.run`.
+2. Push and test on the sandbox:
+
+   ```bash
+   npm run library:push
+   ```
+
+   Reload the sandbox spreadsheet or page and test. Repeat steps 1–2 until it's right. Societies are not affected.
+3. Commit your changes in git.
+4. Freeze the tested code as a new library version:
+
+   ```bash
+   npm run library:version -- "Short description of the change"
+   ```
+
+   It prints `Created version N`.
+5. Set `"libraryVersion": N` in [fleet/fleet.json](../fleet/fleet.json).
+6. Check what will be pushed (this changes nothing):
+
+   ```bash
+   npm run release:dry-run
+   ```
+
+7. Release to every copy:
+
+   ```bash
+   npm run release -- --note "vN: short description"
+   ```
+
+   For each copy, this pushes the installer with library version N, then updates its web app in place. The `/exec` URLs don't change. The summary at the end lists any copy that failed.
+8. Spot-check one society's spreadsheet and Site.
+9. Commit the `fleet.json` change.
+
+To release to only some copies, name them, for example `npm run release -- aos sandbox`.
+
+## Update that changes the installer
+
+Needed only for: more than 30 menu entries, a new trigger, a change to `doGet`, or a new permission (OAuth scope).
+
+1. Edit [installer/Code.js](../installer/Code.js) or [installer/appsscript.json](../installer/appsscript.json).
+2. Increase `INSTALLER_VERSION` at the top of `installer/Code.js`.
+3. If the library depends on the change, set `MIN_INSTALLER_VERSION_` in [library/Api.js](../library/Api.js) to the same number. A copy that somehow misses the update then shows **⚠️ Installer needs updating** instead of failing.
+4. Push both to the sandbox and test:
+
+   ```bash
+   npm run library:push
+   ```
+
+   ```bash
+   npm run sandbox:push
+   ```
+
+5. Continue with steps 3–9 of the routine update. The release pushes the new installer and the new library version together.
+
+## Adding a new society
+
+1. In Drive, create `Orchid Shows/<Society>/`.
+2. Open the installer template (the sandbox sheet) and use **File → Make a copy**. Save the copy in the society's folder, named for example `<Society> Orchid Show`. The copy includes the installer script.
+3. In the copy, open **Extensions → Apps Script → Project Settings** (gear icon) and copy the **Script ID**.
+4. Add the copy to [fleet/fleet.json](../fleet/fleet.json) with an empty `deploymentId` for now:
+
+   ```json
+   "aos": { "scriptId": "<Script ID>", "deploymentId": "" }
+   ```
+
+5. Pin it to the current library version. The copy came from the sandbox, so until now it uses HEAD:
+
+   ```bash
+   npm run release -- --no-deploy aos
+   ```
+
+6. Reload the copy. **Orchid Tools** shows only **Setup**. Run it: it creates the `Output` folder next to the spreadsheet and asks for the Site URL (you can add that later by running Setup again).
+7. Deploy its web app as in "First time", step 5. Put the **Deployment ID** in `fleet.json`.
+8. Build the society's Google Site and embed the four `?page=` URLs.
+9. Share:
+   - the society's **folder** with its Registrar, Show Chair and clerks, as **Editor**;
+   - the **Orchid Library** project with the same people, as **Viewer**: open the library with `cd library && npx clasp open-script`, then click **Share**. Menu items run as the person clicking, so they need to be able to read the library.
+10. Commit `fleet.json`.
+
+## Rolling back
+
+Set `"libraryVersion"` in `fleet.json` back to the previous number and run `npm run release`. Fix the problem in the library, then release a new version.
+
+## Checking what a copy is running
+
+- **Library version:** open the copy's **Extensions → Apps Script**, click **Orchid** under **Libraries**, and see the version.
+- **Web app version:** run this, using the copy's script ID:
+
+  ```bash
+  npx clasp list-deployments <scriptId>
+  ```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `User has not enabled the Apps Script API` | Turn it on at https://script.google.com/home/usersettings (one-time setup, step 4). |
+| Push fails with permission denied or not found | The operator account needs **edit** access to that spreadsheet. Check the script ID in `fleet.json`. |
+| A user sees "Library with identifier Orchid is missing" or no access | Share the Orchid Library project with that person as **Viewer**. |
+| Menu shows **⚠️ Installer needs updating** | That copy has an older installer. Run `npm run release -- <copy>`. |
+| A menu item says it has changed | The menu was built by an older library version. Reload the spreadsheet. |
+| `NO deploymentId` in the release summary | The copy's web app hasn't been deployed yet. Do "First time", step 5, for it. |
+| `srcDir "" escapes project root` | Use the `npm run` commands above rather than `clasp -P library`. |
+
+**Manual fallback** (a copy you can't push to): open its **Extensions → Apps Script**, replace `Code.gs` with [installer/Code.js](../installer/Code.js), set the **Orchid** library version, save, then use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**.

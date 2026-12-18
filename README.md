@@ -9,8 +9,8 @@ Registration, judging, and reporting for orchid shows, built on Google Sheets, G
 | Part | What it is | Who uses it |
 |------|------------|-------------|
 | **Entry spreadsheet** | An Excel file that exhibitors fill in with their entries. [Blank template](https://docs.google.com/spreadsheets/d/15h_P3YDb2C03B1J9s-ZkD50ctyip7_Fo/edit) | Registrar, exhibitors |
-| **Backend** | A Google Sheet that acts as the database, with the Apps Script in this repo bound to it. The **🏷 Orchid Tools** menu runs labels, judging sheets, reports, and show setup. | Registrar, Show Chair |
-| **Frontend** | A Google Site that embeds the script's web apps. | Registrar, Judging Chair, Recording Clerks, Show Chair |
+| **Backend** | A Google Sheet that acts as the database, with the Apps Script in this repo bound to it. The **🏷 Orchid Tools** menu runs labels, judging sheets, reports, and show setup. [Sandbox sheet](https://docs.google.com/spreadsheets/d/1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus/edit) | Registrar, Show Chair |
+| **Frontend** | A Google Site that embeds the script's web apps. [Demo site](https://sites.google.com/view/orchid-show-sandbox) | Registrar, Judging Chair, Recording Clerks, Show Chair |
 
 **Demo:** the [Orchid Show Sandbox](https://sites.google.com/view/orchid-show-sandbox) Google Site is a working demo that runs on the sandbox copy. The sandbox uses the library's latest pushed code, so library changes show up on the demo after `npm run library:push`; installer changes need `npm run release sandbox` (see [docs/pushing-updates.md](docs/pushing-updates.md)). The demo site also has a **Class Finder** widget that searches the MAOC Intergeneric tables, the Paph cheat sheet and the Dendrobium cheat sheet. The widget isn't part of this repository.
 
@@ -31,6 +31,36 @@ The deployed web app serves one page per `page` URL parameter:
 - **Required tab names are fixed** in both the Excel file and the Google Sheet: `Orchid Registration`, `Classes`, `Trophy Group`, `Special Awards`, `Judging Teams`, `Exhibit`, `Exhibitor`. The Google Sheet also has a hidden `Settings` tab created by **Setup**; don't rename or delete it.
 - **Society/show schedule tabs** store each society's classes, trophy groups, and special awards. They can have any name that doesn't start with a required tab name. By convention, put the society or show name first, then the type: `AOS Classes`, `AOS Trophy Group`, `AOS Special Awards`. **Setup Show** finds societies by tabs ending in ` Classes`.
 - **The Special Awards tab must always include `Pulled for AOS Judging`**, spelled exactly like that, including in every society's Special Awards storage tab. The Special Awards page and its code look for this exact text.
+
+## Installation
+
+### Try it: make a copy of the sandbox
+
+1. Open the [sandbox sheet](https://docs.google.com/spreadsheets/d/1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus/edit) and choose **File → Make a copy**. The copy includes the installer script.
+2. **Point your copy at a released library version.** The sandbox uses the library's latest code (development mode), which only works for people who can edit the library. In your copy, open **Extensions → Apps Script**, click **Orchid** under **Libraries**, choose the highest numbered **Version**, and save.
+3. Reload your copy. The **🏷 Orchid Tools** menu shows only **Setup**; run it (see [First-time setup](#first-time-setup)). Google asks for permission the first time; the app is unverified, so choose **Advanced → Go to … (unsafe)** and tick **Select all**.
+4. Try the menu: labels, judging sheets and reports go to your own output folder.
+
+Your copy still runs **this project's library**, at the version you chose. It keeps working as long as the library stays shared, but it doesn't get updates, and you can't change the code. The web pages also need their own deployment: in your copy's script (**Extensions → Apps Script**), **Deploy → New deployment**, type **Web app**, execute as **Me**, access **Anyone**, then embed its `/exec` URL with `?page=upload`, `kanban`, `ribbon` or `special` in your own Google Site. The demo site's pages point at the sandbox, not at your copy.
+
+### Fork it: run your own library
+
+To change the code, run your own copy of the library:
+
+1. Fork or clone this repository, then `npm install` and `npx clasp login` with your Google account, and turn on the Apps Script API at https://script.google.com/home/usersettings.
+2. Create your own library project: `cd library && npx clasp create-script --type standalone --title "Orchid Library"`. clasp overwrites `library/appsscript.json` and `library/.clasp.json`; restore the manifest from git (`git checkout library/appsscript.json`) and set `"rootDir": ""` in `.clasp.json`. Then `npm run library:push`.
+3. Share your library as **Anyone with the link, Viewer**, so people using your sheets' menus can run it.
+4. Connect your sheet to your library: in [installer/appsscript.json](installer/appsscript.json), set `libraryId` to your library's Script ID. In [fleet/fleet.json](fleet/fleet.json), replace the copies with your own (each copy's Script ID and web app Deployment ID) and clear `releases`. Then push the installer with `npm run release -- --no-deploy <copy>`. See [docs/pushing-updates.md](docs/pushing-updates.md).
+5. Make your own templates. Copy the documents from the [template folder](https://drive.google.com/drive/folders/1cIQzIQCULRMW9tyyCTlb3Oz-LrdZpwGB) (anyone with the link can view) into a folder of your own, then put their document IDs in [library/Tools.js](library/Tools.js):
+   - `LABEL_TEMPLATES`: the built-in label templates. Custom templates are found in the same folder as the first one (see [Label templates](#label-templates)).
+   - `JUDGING_SHEET_TEMPLATE_ID`: the judging sheet template.
+6. Run **Setup** in each sheet, deploy its web app, and build its Google Site.
+
+Things to know:
+
+- **Quotas** (about 250 documents created a day on a personal account) count against the account the code runs as: yours for the web pages, each user's for the menu.
+- **The app is unverified** unless you go through Google's verification; unverified apps show a warning and are limited to 100 users.
+- **Show schedule:** the Classes, Trophy Group and Special Awards tabs follow the MAOC schedule. Replace them with your own (see [Naming rules](#naming-rules)), keeping `Pulled for AOS Judging` in Special Awards.
 
 ## First-time setup
 
@@ -101,3 +131,7 @@ The code is split into a shared **library** and a small **installer** that lives
 - [installer/](installer/): the installer script (triggers, web app entry point, menu slots). Pushed to every society's spreadsheet by `npm run release`; the copies are listed in [fleet/fleet.json](fleet/fleet.json).
 - How to push updates, step by step: [docs/pushing-updates.md](docs/pushing-updates.md).
 - Plan and remaining work: [docs/library-installer-plan.md](docs/library-installer-plan.md).
+
+## License
+
+BSD 3-Clause. See [LICENSE](LICENSE).

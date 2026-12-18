@@ -36,6 +36,8 @@ Step-by-step instructions for the operator: the one Google account that owns, de
 
 4. Turn on the **Google Apps Script API** for the operator account at https://script.google.com/home/usersettings. clasp can't push without it.
 
+5. Share the **Orchid Library** project so **anyone with the link can view** it (once, not per society). Open it with `cd library && npx clasp open-script`, click **Share**, and under **General access** choose **Anyone with the link**, **Viewer**. Menu items and the sheet's triggers run as the person using the sheet, so everyone needs read access to the library; link sharing gives that without adding each person. People with the link can read the code and use it in their own scripts, but can't change it. It holds no passwords or keys, and the code is in the git repo anyway.
+
 ## First time: test the split on the sandbox
 
 Do this once, before releasing to any society.
@@ -74,7 +76,7 @@ Production (sheet `1U2f5…`) still runs the old all-in-one script until this is
 4. **Test** a few menu items, and type an Entry Name in a new row to check that an Entry ID appears.
 5. **Update the web app:** `npm run release -- --note "Library v2" production`. The `/exec` link stays the same.
 6. **Check every page of the production Site.** Any page still using one of the older deployment links (Upload Excel File, Judging Team Kanban, Combined Upload and Kanban) should be pointed at the main `/exec` link with `?page=upload`, `kanban`, `ribbon` or `special`.
-7. **Share the Orchid Library project as Viewer** with everyone who uses the production sheet's menu (see [Adding a new society](#adding-a-new-society), step on sharing).
+7. **Check that the Orchid Library is shared** as **Anyone with the link, Viewer** ([One-time setup](#one-time-setup-on-your-computer), step 5). Without it, the menu fails for everyone but you.
 
 After that, production is updated like every other copy.
 
@@ -158,9 +160,7 @@ Needed only for: more than 30 menu entries, a new trigger, a change to `doGet`, 
 6. Reload the copy. **Orchid Tools** shows only **Setup**. Run it: it creates the `Output` folder next to the spreadsheet and asks for the Site URL (you can add that later by running Setup again).
 7. Deploy its web app as in "First time", step 5. Put the **Deployment ID** in `fleet.json`.
 8. Build the society's Google Site and embed the four `?page=` URLs.
-9. Share:
-   - the society's **folder** with its Registrar, Show Chair and clerks, as **Editor**;
-   - the **Orchid Library** project with the same people, as **Viewer**: open the library with `cd library && npx clasp open-script`, then click **Share**. Menu items run as the person clicking, so they need to be able to read the library.
+9. Share the society's **folder** with its Registrar, Show Chair and clerks, as **Editor**. The library needs no per-society sharing as long as it's shared with anyone with the link ([One-time setup](#one-time-setup-on-your-computer), step 5).
 10. Commit `fleet.json`.
 
 ## Rolling back
@@ -182,7 +182,7 @@ Set `"libraryVersion"` in `fleet.json` back to the previous number and run `npm 
 |---|---|
 | `User has not enabled the Apps Script API` | Turn it on at https://script.google.com/home/usersettings (one-time setup, step 4). |
 | Push fails with permission denied or not found | The operator account needs **edit** access to that spreadsheet. Check the script ID in `fleet.json`. |
-| A user sees "Library with identifier Orchid is missing" or no access | Share the Orchid Library project with that person as **Viewer**. |
+| A user sees "Library with identifier Orchid is missing" or no access | Check the Orchid Library project's **General access** is **Anyone with the link, Viewer** ([One-time setup](#one-time-setup-on-your-computer), step 5). |
 | Menu shows **⚠️ Installer needs updating** | That copy has an older installer. Run `npm run release -- <copy>`. |
 | A menu item says it has changed | The menu was built by an older library version. Reload the spreadsheet. |
 | `NO deploymentId` in the release summary | The copy's web app hasn't been deployed yet. Do "First time", step 5, for it. |

@@ -26,14 +26,16 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 - [README.md](README.md) is for the git repo: how the system works and the show workflow. Keep it in sync when behavior or menu names change.
 - **To do: help files and a tutorial for end users** (Registrar, Judging Chair, Recording Clerks, Show Chair). These must be hosted on the Google Site, not in a README or other repo markdown.
 
-## Branches and where `clasp push` goes
+## Where `clasp push` goes
 
-- `main` → **production** sheet's script, still the old all-in-one layout with a root `.clasp.json`. Don't push installer work there; production must not need Setup until it's migrated to an installer copy.
-- `installer` → Layout B, no root `.clasp.json`:
-  - `library/.clasp.json` → **Orchid Library** (standalone, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`). `npm run library:push`.
-  - [fleet/fleet.json](fleet/fleet.json) → every installer copy. `sandbox` is sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`, and uses library HEAD. `npm run sandbox:push`; `npm run release` for all copies.
+`main` uses the library + installer layout; there is no root `.clasp.json`.
 
-When merging `installer` into `main`, production becomes a `fleet.json` entry instead of a root `.clasp.json`. Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
+- `library/.clasp.json` → **Orchid Library** (standalone, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`). `npm run library:push`. It must never point at a sheet's script.
+- [fleet/fleet.json](fleet/fleet.json) → every installer copy; `npm run release` pushes to all of them.
+  - `sandbox`: sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`, uses library HEAD. `npm run sandbox:push`.
+  - `production`: sheet `PRODUCTION_SHEET_ID_REMOVED`, script `PRODUCTION_SCRIPT_ID_REMOVED`, pinned to `libraryVersion`. Its Site uses the `/exec` link of the deployment in `fleet.json`.
+
+Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
 
 ## Code conventions
 

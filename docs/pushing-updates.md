@@ -64,6 +64,20 @@ Do this once, before releasing to any society.
 
 If something fails, see [Troubleshooting](#troubleshooting).
 
+## One time: switch production to the installer
+
+Production (sheet `1U2f5…`) still runs the old all-in-one script until this is done. It's already in `fleet.json` with the deployment ID of the `/exec` link its Site uses, so **don't run a plain `npm run release` until you're ready**: it would switch production over too. Do this between shows.
+
+1. **Back up.** In the production spreadsheet, **File → Make a copy**. The copy includes the old script, so you can go back to it.
+2. **Push the installer:** `npm run release -- --no-deploy production`. This replaces production's script with the installer, pinned to `libraryVersion`. The Site's web app link still serves the old code.
+3. **Reload the production sheet** and approve the permissions prompt if asked. If the menu shows only **Setup**, run it; it keeps the existing output folder.
+4. **Test** a few menu items, and type an Entry Name in a new row to check that an Entry ID appears.
+5. **Update the web app:** `npm run release -- --note "Library v2" production`. The `/exec` link stays the same.
+6. **Check every page of the production Site.** Any page still using one of the older deployment links (Upload Excel File, Judging Team Kanban, Combined Upload and Kanban) should be pointed at the main `/exec` link with `?page=upload`, `kanban`, `ribbon` or `special`.
+7. **Share the Orchid Library project as Viewer** with everyone who uses the production sheet's menu (see [Adding a new society](#adding-a-new-society), step on sharing).
+
+After that, production is updated like every other copy.
+
 ## Routine update: a change to the library
 
 Most changes are library-only: fixes, report changes, **new menu items** and **new page features**.

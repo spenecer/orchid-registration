@@ -5,7 +5,7 @@ Goal: turn the Apps Script code in this repo into a **library**, and make an
 
 - Library: standalone Apps Script project **Orchid Library**, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`, code in [library/](../library/).
 - Installer: [installer/](../installer/), pushed to each society's spreadsheet by [scripts/release.js](../scripts/release.js). How to push updates: [pushing-updates.md](pushing-updates.md).
-- Production sheet `PRODUCTION_SHEET_ID_REMOVED` (on `main`) still has the old all-in-one script until it's migrated to an installer copy.
+- Production sheet `PRODUCTION_SHEET_ID_REMOVED` is in `fleet.json`; switching it from the old all-in-one script to the installer is in [pushing-updates.md](pushing-updates.md#one-time-switch-production-to-the-installer).
 - Installer template / sandbox sheet: `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`.
 - Install flow: duplicate the installer sheet → run Setup (creates Drive folders, records IDs) → deploy the web app → build the Google Site and embed the web-app URLs (manual).
 

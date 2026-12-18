@@ -34,6 +34,7 @@ const API_ = {
   uploadFile: (...a) => uploadFile(...a),
   // Spreadsheet dialogs
   generateLabels: (...a) => generateLabels(...a),
+  setUpSocietyShow: (...a) => setUpSocietyShow(...a),
   generateWinnersReportFromSelection: (...a) => generateWinnersReportFromSelection(...a),
   generateExhibitReport: (...a) => generateExhibitReport(...a),
   generateJudgingSheet: (...a) => generateJudgingSheet(...a),

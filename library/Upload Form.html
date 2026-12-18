@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <?!= include("Server") ?>
     <style>
       .form-container {
         display: flex;
@@ -141,7 +142,7 @@
         const reader = new FileReader();
         reader.onload = function(e) {
           const base64Data = e.target.result.split(",")[1];
-          google.script.run
+          orchid.run
             .withSuccessHandler(function(msg) {
               document.getElementById("status").innerText = msg;
             })

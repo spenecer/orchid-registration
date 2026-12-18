@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <?!= include("Server") ?>
   <base target="_top">
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
@@ -187,7 +188,7 @@
 
     // --- Update a vote back to sheet ---
     function updateVote(entryId, column, value) {
-      google.script.run.withSuccessHandler(vote => {
+      orchid.run.withSuccessHandler(vote => {
         clearSaveWarning();
         const cb = document.querySelector(
           `input.vote[data-entry="${vote.entryId}"][data-field="${column}"]`
@@ -210,7 +211,7 @@
 
     // --- Refresh all checkboxes from sheet ---
     function syncVotes() {
-      google.script.run.withSuccessHandler(votes => {
+      orchid.run.withSuccessHandler(votes => {
         votes.forEach(v => {
           const id = v.entryId;
           ["1st","2nd","3rd","Best of Class"].forEach(col => {
@@ -225,7 +226,7 @@
     }
 
     // --- Load data on start ---
-    google.script.run.withSuccessHandler(data => {
+    orchid.run.withSuccessHandler(data => {
       console.log("Ribbon Voting fetched data:", data);
       buildTeamTabs(data);
     }).getData();
@@ -237,9 +238,9 @@
     function moveEntryClass(entryId, newClass, select) {
       if (!newClass) return;
       // update server, then reload data and highlight moved row
-      google.script.run.withSuccessHandler(() => {
+      orchid.run.withSuccessHandler(() => {
         clearSaveWarning();
-        google.script.run.withSuccessHandler(data => {
+        orchid.run.withSuccessHandler(data => {
           buildTeamTabs(data, { entryId: entryId });
         }).withFailureHandler(showSaveWarning).getData();
       }).withFailureHandler(err => {
@@ -250,7 +251,7 @@
     }
 
     // Initial load
-    google.script.run.withSuccessHandler(buildTeamTabs).getData();
+    orchid.run.withSuccessHandler(buildTeamTabs).getData();
   </script>
 </body>
 </html>

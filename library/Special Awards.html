@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <?!= include("Server") ?>
   <base target="_top">
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
@@ -67,8 +68,8 @@
     let awards = [];
     let entries = [];
 
-    google.script.run.withSuccessHandler(initTable).getData();
-    google.script.run.withSuccessHandler(setAwards).getSpecialAwards();
+    orchid.run.withSuccessHandler(initTable).getData();
+    orchid.run.withSuccessHandler(setAwards).getSpecialAwards();
 
     function setAwards(list) {
       awards = list;
@@ -152,7 +153,7 @@
               menu.querySelectorAll("input:checked")
             ).map(cb => cb.value);
 
-            google.script.run.assignSpecialAward(
+            orchid.run.assignSpecialAward(
               entry.entryId,
               selectedFlags
             );
@@ -240,7 +241,7 @@
 
         msg.textContent = "⏳ Saving...";
 
-        google.script.run
+        orchid.run
           .withSuccessHandler(updatedValue => {
             msg.textContent = "✅ Saved!";
 

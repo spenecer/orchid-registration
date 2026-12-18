@@ -1,31 +1,3 @@
-function onOpen(e) {
-  const ui = SpreadsheetApp.getUi();
-  const menu = ui.createMenu("🏷 Orchid Tools");
-
-  // A fresh copy (or a sheet that was never set up) only gets Setup.
-  if (!isSetUp_()) {
-    menu.addItem("Setup", "setup").addToUi();
-    return;
-  }
-
-  menu
-    .addItem("Generate Labels", "generatePlantLabels")
-    .addItem("Judging Sheet by Class", "chooseClassModal")
-    .addItem("Judging Sheet by Trophy Group", "chooseTrophyGroupModal")
-    .addItem("Judging Sheets by Team", "chooseTeamModal")
-    .addItem("Class and Trophy Group Report", "generateEntryTally")
-    .addItem("Judging Teams Report", "generateTeamReport")
-    .addItem("Exhibit Report", "chooseExhibitModal")
-    .addItem("Exhibitor Report", "generateExhibitorReport")
-    .addItem("Winners Report", "generateWinnersReport")
-    .addItem("Clear Last Show", "resetJudgingData")
-    .addItem("Setup Show", "selectSocietyShow")
-    .addItem("Go to Website", "launchFrontEnd")
-    .addSeparator()
-    .addItem("Setup", "setup")
-    .addToUi();
-}
-
 /**
  * Built-in label templates: Google Docs in the Content folder.
  * Any other Google Doc in that folder whose name contains "Label" is also offered (see README).
@@ -36,6 +8,9 @@ const LABEL_TEMPLATES = [
   { name: "Avery 5911 (2 columns x 5 rows), 2 x 3.5", id: "1_hkqXzQr54S_X1o3YqbRJpLSs1UNFOlhg9EMW4SBSKo" },
   { name: "Avery 8371 (2 columns x 5 rows), 2 x 3.5", id: "1Yn9ZyCES_QYnzrVYuhY0tL6LOvgI1u2iwhXwSFca8sU" },
 ];
+
+/** Judging sheet template: a class-level section (placeholders + an entry table) that is repeated once per class. */
+const JUDGING_SHEET_TEMPLATE_ID = "1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0";
 
 /**
  * Menu: Generate Labels. Asks for the rows (selection or typed range), then shows a dialog
@@ -58,6 +33,7 @@ function generatePlantLabels() {
   const templates = listLabelTemplates_();
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -76,7 +52,7 @@ function generatePlantLabels() {
         const val = document.getElementById('templateSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Labels…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Labels</a>';
@@ -287,6 +263,7 @@ function generateWinnersReport() {
   ].join("");
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; margin-top: 5px; }
@@ -309,7 +286,7 @@ function generateWinnersReport() {
         document.getElementById("status").textContent =
           "Generating Winners Report…";
 
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             document.getElementById("status").innerHTML =
               '✅ ' + '<a href="' + url + '" target="_blank">Open Winners Report</a>';
@@ -810,66 +787,9 @@ function generateEntryTally() {
   showLink_(finalizeDoc_(doc), "Class and Trophy Group Report");
 }
 
-function generateJudgingSheet(selectedClassOrList) {
-  if (!selectedClassOrList) return [];
-
-  // Normalize to array for unified handling
-  const classList = Array.isArray(selectedClassOrList) ? selectedClassOrList : [selectedClassOrList];
-  const createdDocIds = [];
-
-  const classes = readTable_(SHEETS.CLASSES, ["Class"]).rows;
-  const reg = readTable_(SHEETS.REG, ["Class"]);
-  const col = name => name; // rows are objects keyed by header name
-
-  classList.forEach(selectedClass => {
-    // --- Find class info ---
-    const match = classes.find(r => normalize(r["Class"]) === normalize(selectedClass));
-    if (!match) return; // skip if class not found
-    const classInfo = {
-      Class: match["Class"],
-      Description: match["Description"],
-      TrophyGroup: match["Trophy Group"]
-    };
-
-    // --- Filter entries by class ---
-    const entries = reg.rows.filter(row => normalize(row["Class"]) === normalize(selectedClass));
-
-    // Skip if no entries for this class
-    if (entries.length === 0) return;
-
-    // --- Make a copy of template ---
-    const TEMPLATE_DOC_ID = "1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0";
-    const templateFile = DriveApp.getFileById(TEMPLATE_DOC_ID);
-    const newDocFile = templateFile.makeCopy(`Judging Sheet - Class ${selectedClass}`, getOutputFolder_());
-    const newDoc = DocumentApp.openById(newDocFile.getId());
-    const body = newDoc.getBody();
-
-    const table = body.getTables()[0];
-    const templateRow = table.getRow(1).copy();
-
-    // Replace class-level placeholders
-    body.replaceText("{{Class}}", classInfo.Class);
-    body.replaceText("{{Description}}", classInfo.Description || "");
-    body.replaceText("{{Trophy Group}}", classInfo.TrophyGroup || "");
-
-    // Clear existing data rows
-    while (table.getNumRows() > 1) {
-      table.removeRow(1);
-    }
-
-    // Fill table
-    entries.forEach(entry => {
-      const newRow = templateRow.copy();
-      replaceTextInCell(newRow, entry, col, reg.headers);
-      table.appendTableRow(newRow);
-    });
-
-    newDoc.saveAndClose();
-
-    createdDocIds.push(newDoc.getId());
-  });
-  // Return all created doc IDs
-  return createdDocIds;
+/** Judging sheet for one class. Returns the doc URL, or null if the class has no entries. */
+function generateJudgingSheet(className) {
+  return buildJudgingDoc_(`Judging Sheet - Class ${className}`, [className]);
 }
 
 function chooseExhibitModal() {
@@ -887,6 +807,7 @@ function chooseExhibitModal() {
 
   // Build HTML
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -905,7 +826,7 @@ function chooseExhibitModal() {
         const val = document.getElementById('exhibitSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Exhibit Report…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Exhibit Report</a>';
@@ -937,6 +858,7 @@ function chooseClassModal() {
 
   // Build HTML for dropdown
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       select, button { font-size: 14px; padding: 6px; }
       body { font-family: Arial, sans-serif; padding: 15px; }
@@ -956,15 +878,12 @@ function chooseClassModal() {
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheet…";
 
-        google.script.run
-          .withSuccessHandler(docIds => {
-            if (!docIds || docIds.length === 0) {
-              resultDiv.textContent = '❌ No document was created.';
+        orchid.run
+          .withSuccessHandler(url => {
+            if (!url) {
+              resultDiv.textContent = '❌ No document was created (no entries in this class).';
             } else {
-              // Build clickable links from the returned IDs
-              resultDiv.innerHTML = docIds.map(id =>
-                '✅ ' + '<a href="https://docs.google.com/document/d/' + id + '/edit" target="_blank">Open Judging Sheet</a>'
-              ).join('<br/>');
+              resultDiv.innerHTML = '✅ <a href="' + url + '" target="_blank">Open Judging Sheet</a>';
             }
           })
           .withFailureHandler(err => { resultDiv.textContent = '❌ ' + err.message; })
@@ -1004,6 +923,7 @@ function chooseTrophyGroupModal() {
   }));
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; }
@@ -1023,7 +943,7 @@ function chooseTrophyGroupModal() {
         const val = document.getElementById('tgSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheets…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Trophy Group Judging Sheets</a>';
@@ -1054,6 +974,7 @@ function chooseTeamModal() {
   }
 
   const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
     <style>
       body { font-family: Arial, sans-serif; padding: 15px; }
       select, button { font-size: 14px; padding: 6px; margin-top: 5px; }
@@ -1072,7 +993,7 @@ function chooseTeamModal() {
         const val = document.getElementById('teamSelect').value;
         const resultDiv = document.getElementById('result');
         resultDiv.textContent = "Generating Judging Sheets…";
-        google.script.run
+        orchid.run
           .withSuccessHandler(url => {
             if (url) {
               resultDiv.innerHTML = '✅ ' + '<a href="' + url + '" target="_blank">Open Team Judging Sheets</a>';
@@ -1089,106 +1010,107 @@ function chooseTeamModal() {
   ui.showModalDialog(html, 'Generate Judging Sheets for Team');
 }
 
+/** Judging sheets for every class assigned to a team, in one doc. Returns the URL or null. */
 function runSheetsForTeam(teamId) {
-  // Unique trophy groups assigned to this team
-  const trophyGroups = [...new Set(
-    readTable_(SHEETS.CLASSES, ["Assigned Team", "Trophy Group"]).rows
-      .filter(r => str_(r["Assigned Team"]) === str_(teamId))
-      .map(r => str_(r["Trophy Group"]))
-      .filter(Boolean)
-  )];
-
-  // One merged doc per trophy group, then merge those into one doc for the team
-  const groupDocIds = trophyGroups.map(buildTrophyGroupDoc_).filter(Boolean);
-  const mergedDocId = mergeDocsWithPageBreaks(groupDocIds);
-  trashFiles_(groupDocIds); // intermediate per-trophy-group docs
-  if (!mergedDocId) return null;
-
-  const mergedFile = DriveApp.getFileById(mergedDocId);
-  mergedFile.setName(`Judging Sheets - Team ${teamId}`);
-  return mergedFile.getUrl();
+  return buildJudgingDoc_(`Judging Sheets - Team ${teamId}`, classesWhere_("Assigned Team", teamId));
 }
 
+/** Judging sheets for every class in a trophy group, in one doc. Returns the URL or null. */
 function runTrophyGroup(trophyGroup) {
-  const docId = buildTrophyGroupDoc_(trophyGroup);
-  return docId ? DriveApp.getFileById(docId).getUrl() : null;
+  return buildJudgingDoc_(`Judging Sheet - Trophy Group ${trophyGroup}`, classesWhere_("Trophy Group", trophyGroup));
+}
+
+/** Class names whose `column` on the Classes tab matches `value`, in Classes tab order. */
+function classesWhere_(column, value) {
+  return readTable_(SHEETS.CLASSES, ["Class", column]).rows
+    .filter(r => normalize(r[column]) === normalize(value))
+    .map(r => str_(r["Class"]))
+    .filter(Boolean);
 }
 
 /**
- * Builds one judging-sheet doc for a trophy group (every class in the group, merged with
- * page breaks) and returns its ID, or null if the group has no classes with entries.
- * The per-class docs it merges are trashed. No UI calls: this runs from menus and web pages.
+ * Builds one judging-sheet doc covering the given classes, one class per page, and returns
+ * its URL, or null if none of the classes has entries. Classes without entries are skipped.
+ *
+ * Creates exactly one document (a copy of the template, which keeps its margins, header and
+ * footer); the template's body is repeated for each class. Header and footer are shared by
+ * the whole doc, so class placeholders belong in the template body.
+ * No UI calls: runs from menus and web pages.
  */
-function buildTrophyGroupDoc_(trophyGroup) {
-  // Get all classes in this trophy group
-  const groupClasses = readTable_(SHEETS.CLASSES, ["Class", "Trophy Group"]).rows
-    .filter(r => normalize(r["Trophy Group"]) === normalize(trophyGroup))
-    .map(r => r["Class"])
-    .filter(Boolean);
+function buildJudgingDoc_(title, classNames) {
+  const classes = readTable_(SHEETS.CLASSES, ["Class"]).rows;
+  const reg = readTable_(SHEETS.REG, ["Class"]);
 
-  if (groupClasses.length === 0) return null;
+  const sections = classNames
+    .map(name => ({
+      info: classes.find(r => normalize(r["Class"]) === normalize(name)),
+      entries: reg.rows.filter(r => normalize(r["Class"]) === normalize(name))
+    }))
+    .filter(s => s.info && s.entries.length > 0);
+  if (sections.length === 0) return null;
 
-  // Generate judging sheets for all classes in the group, merge them, drop the per-class docs
-  const classDocIds = generateJudgingSheet(groupClasses);
-  const mergedDocId = mergeDocsWithPageBreaks(classDocIds);
-  trashFiles_(classDocIds);
-  if (!mergedDocId) return null;
+  // Read the template body once; opening a doc doesn't count as creating one.
+  const tplBody = DocumentApp.openById(JUDGING_SHEET_TEMPLATE_ID).getBody();
+  const tplElements = [];
+  for (let i = 0; i < tplBody.getNumChildren(); i++) tplElements.push(tplBody.getChild(i));
 
-  DriveApp.getFileById(mergedDocId).setName(`Judging Sheet - Trophy Group ${trophyGroup}`);
-  return mergedDocId;
-}
+  const file = DriveApp.getFileById(JUDGING_SHEET_TEMPLATE_ID).makeCopy(title, getOutputFolder_());
+  const doc = DocumentApp.openById(file.getId());
+  const body = doc.getBody();
+  body.clear();
 
-/** Moves the given Drive files to the trash. */
-function trashFiles_(ids) {
-  ids.forEach(id => DriveApp.getFileById(id).setTrashed(true));
-}
+  sections.forEach((section, i) => {
+    if (i > 0) body.appendPageBreak();
 
-function mergeDocsWithPageBreaks(docIds) {
-  if (!docIds || docIds.length === 0) return null;
-  const templateDoc = DriveApp.getFileById("1whVXwB8P4okH6q6rMBhWP0kzm-x1nTUXPhr3FeUzBh0"); // Judging Sheet Template for Page Margins
-  const mergedDocFile = templateDoc.makeCopy("Judging Sheets Merged", getOutputFolder_());
-  // Open the new copy as a Document
-  const mergedDoc = DocumentApp.openById(mergedDocFile.getId());
-  const mergedBody = mergedDoc.getBody();
+    // Fresh copy of the template content for this class
+    const added = tplElements.map(el => appendElement_(body, el.copy())).filter(Boolean);
 
-  mergedBody.clear(); // keep the template's margins, headers and footers
+    // Class-level placeholders, only in what was just added
+    added.forEach(el => {
+      el.replaceText("{{Class}}", str_(section.info["Class"]));
+      el.replaceText("{{Description}}", str_(section.info["Description"]));
+      el.replaceText("{{Trophy Group}}", str_(section.info["Trophy Group"]));
+    });
 
-  docIds.forEach((id, index) => {
-    const srcDoc = DocumentApp.openById(id);
-    const srcBody = srcDoc.getBody();
-    const numChildren = srcBody.getNumChildren();
-
-    for (let i = 0; i < numChildren; i++) {
-      const element = srcBody.getChild(i).copy(); // copy preserves formatting
-
-      // Append based on element type
-      switch (element.getType()) {
-        case DocumentApp.ElementType.PARAGRAPH:
-          mergedBody.appendParagraph(element);
-          break;
-        case DocumentApp.ElementType.TABLE:
-          mergedBody.appendTable(element);
-          break;
-        case DocumentApp.ElementType.LIST_ITEM:
-          mergedBody.appendListItem(element);
-          break;
-        case DocumentApp.ElementType.HORIZONTAL_RULE:
-          mergedBody.appendHorizontalRule();
-          break;
-        default:
-          // fallback: try as paragraph
-          mergedBody.appendParagraph(element.asText ? element.asText() : '');
-      }
+    // Entry table: keep the header row, one row per entry from the template's second row
+    const table = added.find(el => el.getType() === DocumentApp.ElementType.TABLE);
+    if (!table || table.getNumRows() < 2) {
+      throw new Error("The judging sheet template needs a table with a header row and an entry row.");
     }
-
-    // Add page break except after the last doc
-    if (index < docIds.length - 1) {
-      mergedBody.appendPageBreak();
-    }
+    const rowTemplate = table.getRow(1).copy();
+    while (table.getNumRows() > 1) table.removeRow(1);
+    section.entries.forEach(entry => {
+      const row = rowTemplate.copy();
+      replaceTextInCell(row, entry, name => name, reg.headers);
+      table.appendTableRow(row);
+    });
   });
 
-  mergedDoc.saveAndClose();
-  return mergedDoc.getId();
+  // body.clear() leaves an empty first paragraph; drop it
+  const first = body.getChild(0);
+  if (body.getNumChildren() > 1 && first.getType() === DocumentApp.ElementType.PARAGRAPH &&
+      first.asParagraph().getText() === "") {
+    first.removeFromParent();
+  }
+
+  doc.saveAndClose();
+  return file.getUrl();
+}
+
+/** Appends a copied body element by type and returns the appended element (null if skipped). */
+function appendElement_(body, element) {
+  switch (element.getType()) {
+    case DocumentApp.ElementType.PARAGRAPH:
+      return body.appendParagraph(element.asParagraph());
+    case DocumentApp.ElementType.TABLE:
+      return body.appendTable(element.asTable());
+    case DocumentApp.ElementType.LIST_ITEM:
+      return body.appendListItem(element.asListItem());
+    case DocumentApp.ElementType.PAGE_BREAK:
+      return body.appendPageBreak(element.asPageBreak());
+    default:
+      return null; // other top-level types don't occur in the template body
+  }
 }
 
 function generateTeamReport() {

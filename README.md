@@ -1,6 +1,6 @@
 # Orchid Show Registration
 
-Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites.
+Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites.  This project initially developed using ChatGPT before switching over to Claude for re-packaging into a distributable version.
 
 > End-user help and the step-by-step tutorial live on the show's Google Site, not in this repository. This README describes how the system is put together and how a show runs through it.
 
@@ -11,6 +11,8 @@ Registration, judging, and reporting for orchid shows, built on Google Sheets, G
 | **Entry spreadsheet** | An Excel file that exhibitors fill in with their entries. [Blank template](https://docs.google.com/spreadsheets/d/15h_P3YDb2C03B1J9s-ZkD50ctyip7_Fo/edit) | Registrar, exhibitors |
 | **Backend** | A Google Sheet that acts as the database, with the Apps Script in this repo bound to it. The **🏷 Orchid Tools** menu runs labels, judging sheets, reports, and show setup. | Registrar, Show Chair |
 | **Frontend** | A Google Site that embeds the script's web apps. | Registrar, Judging Chair, Recording Clerks, Show Chair |
+
+**Demo:** the [Orchid Show Sandbox](https://sites.google.com/view/orchid-show-sandbox) Google Site is a working demo that runs on the sandbox copy. The sandbox uses the library's latest pushed code, so library changes show up on the demo after `npm run library:push`; installer changes need `npm run release sandbox` (see [docs/pushing-updates.md](docs/pushing-updates.md)).
 
 ### Web app pages
 
@@ -55,6 +57,7 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
 7. **Print judging sheets.** The Registrar prints judging sheets by team (**Judging Sheets by Team**). One copy per team is the **Master**: print it on different-colored paper or mark it. The Master goes to the team's Recording Clerk and comes back to the Show Chair, who uses it to record ribbons, or to check against the Ribbon Judging page if the team used e-voting.
    - **Printing multiple copies:** in the printer dialog, set the number of copies and check **Collate**. Each copy then comes out as a complete set in order: the classes of one trophy group, then the next trophy group, and so on for the team.
    - The Registrar then staples all the classes in each trophy group together.
+   - After the judging sheets are printed, the Registrar runs **Judging Teams Report** and prints a copy for the Judging Chair.
 8. **Judging day.** Judging sheets go out to the teams and ribbons are handed out. The Recording Clerk records results on the sheet, or by e-voting on the **Ribbon Judging** page of the Google Site. The Master copy is returned to receive the Best in Class ribbon. *E-voting needs a constant internet connection for the whole session: each check mark is sent to the Google Sheet as it is tapped, so a check mark made while the connection is down is not recorded.* If the connection drops, the page shows a red **Not connected to internet.** bar and puts the check mark back the way it was. Re-tap it once the bar goes away.
 9. **Record ribbons.** If a team didn't use e-voting, the Show Chair enters its ribbons.
 10. **Record special awards.** The Show Chair records special awards on the **Special Awards** page of the Google Site.
@@ -80,5 +83,9 @@ Formatting on a field (font, size, bold) carries over to the value that replaces
 
 ## Development
 
-- Apps Script source lives at the repo root and is pushed with [clasp](https://github.com/google/clasp): `npx clasp push`.
-- Planned work (library + installer split, bug fixes, cleanup): [docs/library-installer-plan.md](docs/library-installer-plan.md).
+The code is split into a shared **library** and a small **installer** that lives in each society's spreadsheet. Both are pushed with [clasp](https://github.com/google/clasp).
+
+- [library/](library/): all the Apps Script code and web pages (the **Orchid Library** project). Push with `npm run library:push`.
+- [installer/](installer/): the installer script (triggers, web app entry point, menu slots). Pushed to every society's spreadsheet by `npm run release`; the copies are listed in [fleet/fleet.json](fleet/fleet.json).
+- How to push updates, step by step: [docs/pushing-updates.md](docs/pushing-updates.md).
+- Plan and remaining work: [docs/library-installer-plan.md](docs/library-installer-plan.md).

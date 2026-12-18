@@ -3,12 +3,20 @@
  * Pushes the installer (installer/) to society spreadsheets listed in fleet/fleet.json and
  * redeploys their web apps. See docs/pushing-updates.md.
  *
- *   node scripts/release.js [--no-deploy] [--note "text"] [copy ...]
+ *   node scripts/release.js [--release name] [--no-deploy] [--note "text"] [--dry-run] [copy ...]
  *
- *   copy ...      Names from fleet.json "copies". Default: every copy.
- *   --no-deploy   Push code only; don't update the web app deployment.
- *   --note text   Description for the new web app version (default: "Library vN").
- *   --dry-run     Build and list the files that would be pushed; change nothing.
+ *   copy ...        Names from fleet.json "copies". Default: every copy.
+ *   --release name  Release name, e.g. 2.1. If it's new, the library is pushed from library/
+ *                   (which must have no uncommitted changes) and a new library version is
+ *                   created and labelled "Release <name>"; fleet.json records which library
+ *                   version that release is. If the name is already in fleet.json "releases",
+ *                   that library version is reused (e.g. to roll back). Without --release, the
+ *                   current release in fleet.json is used.
+ *   --no-deploy     Push code only; don't update the web app deployment.
+ *   --note text     Description for the new web app version (default: "Release <name> (library vN)").
+ *   --dry-run       Build and list the files that would be pushed; change nothing.
+ *
+ * Apps Script numbers library versions 1, 2, 3, ...; release names are our own labels on top.
  *
  * For each copy it builds build/<copy>/ = installer/ files + an appsscript.json whose library
  * dependency points at fleet.json's libraryVersion (or HEAD when the copy has "library": "HEAD"),
@@ -29,9 +37,11 @@ const args = process.argv.slice(2);
 let deploy = true;
 let dryRun = false;
 let note = null;
+let releaseName = null;
 const names = [];
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--no-deploy") deploy = false;
+  if (args[i] === "--release") releaseName = args[++i];
+  else if (args[i] === "--no-deploy") deploy = false;
   else if (args[i] === "--dry-run") dryRun = true;
   else if (args[i] === "--note") note = args[++i];
   else names.push(args[i]);
@@ -44,12 +54,54 @@ if (unknown.length) {
   console.error(`Not in fleet/fleet.json: ${unknown.join(", ")}\nKnown copies: ${allNames.join(", ")}`);
   process.exit(1);
 }
-note = note || `Library v${fleet.libraryVersion}`;
-
 function clasp(projectDir, claspArgs) {
   const r = spawnSync("npx", ["clasp", "-P", projectDir, ...claspArgs], { cwd: root, stdio: "inherit" });
   return r.status === 0;
 }
+
+// --- Release: reuse a known one, or create a new library version for a new name ---
+fleet.releases = fleet.releases || {};
+if (releaseName !== null) {
+  if (!/^\d+(\.\d+)*$/.test(releaseName)) {
+    console.error(`Release names are numbers like 2.1 or 3; got "${releaseName}".`);
+    process.exit(1);
+  }
+  if (fleet.releases[releaseName]) {
+    console.log(`Release ${releaseName} is library version ${fleet.releases[releaseName]} (already created).`);
+  } else if (dryRun) {
+    console.log(`Dry run: would push library/ and create a new library version for release ${releaseName}.`);
+  } else {
+    const dirty = spawnSync("git", ["status", "--porcelain", "--", "library"], { cwd: root, encoding: "utf8" });
+    if (dirty.status !== 0 || dirty.stdout.trim()) {
+      console.error("library/ has uncommitted changes (or git failed). Commit them first, so the release matches a commit.");
+      process.exit(1);
+    }
+    const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+    const libDir = path.join(root, "library");
+    console.log(`\n=== Library: push and create version for release ${releaseName} ===`);
+    if (!clasp(libDir, ["push", "--force"])) {
+      console.error("Library push failed; nothing was released.");
+      process.exit(1);
+    }
+    const r = spawnSync("npx", ["clasp", "-P", libDir, "create-version", `Release ${releaseName} (git ${commit})`],
+      { cwd: root, encoding: "utf8" });
+    process.stdout.write(r.stdout || "");
+    process.stderr.write(r.stderr || "");
+    const m = /Created version (\d+)/.exec(r.stdout || "");
+    if (r.status !== 0 || !m) {
+      console.error("Creating the library version failed; nothing was released.");
+      process.exit(1);
+    }
+    fleet.releases[releaseName] = Number(m[1]);
+  }
+  if (fleet.releases[releaseName]) {
+    fleet.release = releaseName;
+    fleet.libraryVersion = fleet.releases[releaseName];
+    if (!dryRun) fs.writeFileSync(path.join(root, "fleet", "fleet.json"), JSON.stringify(fleet, null, 2) + "\n");
+  }
+}
+const releaseLabel = fleet.release ? `Release ${fleet.release}` : "Library";
+note = note || `${releaseLabel} (library v${fleet.libraryVersion})`;
 
 /** Copies installer/ into build/<name>/ with the right library version and a .clasp.json. */
 function build(name, copy) {

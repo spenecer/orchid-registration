@@ -94,32 +94,31 @@ Most changes are library-only: fixes, report changes, **new menu items** and **n
    ```
 
    Reload the sandbox spreadsheet or page and test. Repeat steps 1–2 until it's right. Societies are not affected.
-3. Commit your changes in git.
-4. Freeze the tested code as a new library version:
+3. Commit your changes in git. The release step refuses to run while `library/` has uncommitted changes, so every release matches a commit.
+4. Choose a release name, such as `2.1` (numbers and dots only), and check what will be pushed. This changes nothing:
 
    ```bash
-   npm run library:version -- "Short description of the change"
+   npm run release -- --dry-run --release 2.1
    ```
 
-   It prints `Created version N`.
-5. Set `"libraryVersion": N` in [fleet/fleet.json](../fleet/fleet.json).
-6. Check what will be pushed (this changes nothing):
+5. Release to every copy:
 
    ```bash
-   npm run release:dry-run
+   npm run release -- --release 2.1 --note "Release 2.1: short description"
    ```
 
-7. Release to every copy:
+   This:
+   - pushes `library/` and creates the next library version, labelled `Release 2.1 (git <commit>)` in Apps Script (Apps Script numbers versions 1, 2, 3, …; the release name is our label on top);
+   - records it in [fleet/fleet.json](../fleet/fleet.json): `"release": "2.1"`, `"libraryVersion"`, and `"releases": { "2.1": N }`;
+   - for each copy, pushes the installer pinned to that library version and updates its web app in place. The `/exec` URLs don't change. The summary at the end lists any copy that failed.
 
-   ```bash
-   npm run release -- --note "vN: short description"
-   ```
+   `--note` is optional; without it the web app version is described as `Release 2.1 (library vN)`.
+6. Spot-check one society's spreadsheet and Site.
+7. Commit the `fleet.json` change.
 
-   For each copy, this pushes the installer with library version N, then updates its web app in place. The `/exec` URLs don't change. The summary at the end lists any copy that failed.
-8. Spot-check one society's spreadsheet and Site.
-9. Commit the `fleet.json` change.
+To release to only some copies, name them, for example `npm run release -- --release 2.1 production`.
 
-To release to only some copies, name them, for example `npm run release -- aos sandbox`.
+`npm run library:version` still exists for making a library version by hand, but releases don't need it.
 
 ## Update that changes the installer
 
@@ -165,7 +164,7 @@ Needed only for: more than 30 menu entries, a new trigger, a change to `doGet`, 
 
 ## Rolling back
 
-Set `"libraryVersion"` in `fleet.json` back to the previous number and run `npm run release`. Fix the problem in the library, then release a new version.
+Release the previous release name again, for example `npm run release -- --release 2`. A release name already in `fleet.json` reuses its library version; nothing new is created. Fix the problem in the library, then make a new release (e.g. `2.2`).
 
 ## Checking what a copy is running
 

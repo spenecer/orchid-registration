@@ -50,7 +50,7 @@ To change the code, run your own copy of the library:
 1. Fork or clone this repository, then `npm install` and `npx clasp login` with your Google account, and turn on the Apps Script API at https://script.google.com/home/usersettings.
 2. Create your own library project: `cd library && npx clasp create-script --type standalone --title "Orchid Library"`. clasp overwrites `library/appsscript.json` and `library/.clasp.json`; restore the manifest from git (`git checkout library/appsscript.json`) and set `"rootDir": ""` in `.clasp.json`. Then `npm run library:push`.
 3. Share your library as **Anyone with the link, Viewer**, so people using your sheets' menus can run it.
-4. Connect your sheet to your library: in [installer/appsscript.json](installer/appsscript.json), set `libraryId` to your library's Script ID. In [fleet/fleet.json](fleet/fleet.json), replace the copies with your own (each copy's Script ID and web app Deployment ID) and clear `releases`. Then push the installer with `npm run release -- --no-deploy <copy>`. See [docs/pushing-updates.md](docs/pushing-updates.md).
+4. Connect your sheet to your library: in [installer/appsscript.json](installer/appsscript.json), set `libraryId` to your library's Script ID. Copy [fleet/fleet.example.json](fleet/fleet.example.json) to `fleet/fleet.json` (git-ignored) and fill in your copies (each copy's Script ID and web app Deployment ID) and your library version. Then push the installer with `npm run release -- --no-deploy <copy>`. See [docs/pushing-updates.md](docs/pushing-updates.md).
 5. Make your own templates. Copy the documents from the [template folder](https://drive.google.com/drive/folders/1cIQzIQCULRMW9tyyCTlb3Oz-LrdZpwGB) (anyone with the link can view) into a folder of your own, then put their document IDs in [library/Tools.js](library/Tools.js):
    - `LABEL_TEMPLATES`: the built-in label templates. Custom templates are found in the same folder as the first one (see [Label templates](#label-templates)).
    - `JUDGING_SHEET_TEMPLATE_ID`: the judging sheet template.
@@ -112,11 +112,11 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
 
 ## Label templates
 
-**Generate Labels** offers the built-in templates (IOS 2 columns; Avery 5390, 5911 and 8371), plus any custom template in the **Content** folder, the Drive folder that holds the built-in templates.
+**Generate Labels** offers the built-in templates (IOS 2 columns; Avery 5390, 5911 and 8371), plus any custom template in the [**Templates**](https://drive.google.com/drive/folders/1cIQzIQCULRMW9tyyCTlb3Oz-LrdZpwGB) folder, the Drive folder that holds the built-in templates.
 
 To add a custom template:
 
-1. Make a Google Doc whose name contains **Label** (for example, `Label - Dymo 2 column`) and put it in the Content folder. It appears in the dropdown under its file name.
+1. Make a Google Doc whose name contains **Label** (for example, `Label - Dymo 2 column`) and put it in the Templates folder. It appears in the dropdown under its file name.
 2. Lay the labels out in a **table**. The template's first table must have a first row with **two cells**; each cell is one label. That row is repeated for every two entries.
 3. Mark fields with double curly brackets: `{{Entry Name}}`. A field name must match a column header in **Orchid Registration** exactly, such as `{{Entry ID}}`, `{{Class}}`, `{{Exhibit}}`, `{{Exhibitor}}`.
 4. `{{Parents}}` is a special field: it prints `(Parent 1 x Parent 2)` when both parent columns are filled, and nothing otherwise.
@@ -128,7 +128,7 @@ Formatting on a field (font, size, bold) carries over to the value that replaces
 The code is split into a shared **library** and a small **installer** that lives in each society's spreadsheet. Both are pushed with [clasp](https://github.com/google/clasp).
 
 - [library/](library/): all the Apps Script code and web pages (the **Orchid Library** project). Push with `npm run library:push`.
-- [installer/](installer/): the installer script (triggers, web app entry point, menu slots). Pushed to every society's spreadsheet by `npm run release`; the copies are listed in [fleet/fleet.json](fleet/fleet.json).
+- [installer/](installer/): the installer script (triggers, web app entry point, menu slots). Pushed to every society's spreadsheet by `npm run release`; the copies are listed in a fleet file kept outside this repository (format: [fleet/fleet.example.json](fleet/fleet.example.json)).
 - How to push updates, step by step: [docs/pushing-updates.md](docs/pushing-updates.md).
 - Plan and remaining work: [docs/library-installer-plan.md](docs/library-installer-plan.md).
 

@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /**
- * Pushes the installer (installer/) to society spreadsheets listed in fleet/fleet.json and
+ * Pushes the installer (installer/) to the society spreadsheets listed in the fleet file and
  * redeploys their web apps. See docs/pushing-updates.md.
+ *
+ * The fleet file lists the copies and releases. It is kept out of this (public) repository:
+ * $ORCHID_FLEET if set, otherwise ../orchid-fleet/fleet.json (a private repo cloned next to this
+ * one), otherwise fleet/fleet.json (git-ignored; for forks). fleet/fleet.example.json shows the format.
  *
  *   node scripts/release.js [--release name] [--no-deploy] [--note "text"] [--dry-run] [copy ...]
  *
@@ -30,7 +34,21 @@ const { spawnSync } = require("child_process");
 const root = path.resolve(__dirname, "..");
 const installerDir = path.join(root, "installer");
 const buildRoot = path.join(root, "build");
-const fleet = JSON.parse(fs.readFileSync(path.join(root, "fleet", "fleet.json"), "utf8"));
+const fleetCandidates = [
+  process.env.ORCHID_FLEET,
+  path.join(root, "..", "orchid-fleet", "fleet.json"),
+  path.join(root, "fleet", "fleet.json"),
+].filter(Boolean);
+const fleetPath = fleetCandidates.find(p => fs.existsSync(p));
+if (!fleetPath) {
+  console.error(
+    "No fleet file found. Looked for:\n  " + fleetCandidates.join("\n  ") +
+    "\nClone the private orchid-fleet repository next to this one, or copy fleet/fleet.example.json to fleet/fleet.json."
+  );
+  process.exit(1);
+}
+const fleet = JSON.parse(fs.readFileSync(fleetPath, "utf8"));
+console.log(`Fleet file: ${fleetPath}`);
 
 // --- Arguments ---
 const args = process.argv.slice(2);
@@ -51,7 +69,7 @@ const allNames = Object.keys(fleet.copies);
 const selected = names.length ? names : allNames;
 const unknown = selected.filter(n => !fleet.copies[n]);
 if (unknown.length) {
-  console.error(`Not in fleet/fleet.json: ${unknown.join(", ")}\nKnown copies: ${allNames.join(", ")}`);
+  console.error(`Not in ${fleetPath}: ${unknown.join(", ")}\nKnown copies: ${allNames.join(", ")}`);
   process.exit(1);
 }
 function clasp(projectDir, claspArgs) {
@@ -97,7 +115,10 @@ if (releaseName !== null) {
   if (fleet.releases[releaseName]) {
     fleet.release = releaseName;
     fleet.libraryVersion = fleet.releases[releaseName];
-    if (!dryRun) fs.writeFileSync(path.join(root, "fleet", "fleet.json"), JSON.stringify(fleet, null, 2) + "\n");
+    if (!dryRun) {
+      fs.writeFileSync(fleetPath, JSON.stringify(fleet, null, 2) + "\n");
+      console.log(`Recorded release ${releaseName} in ${fleetPath}. Commit and push it there.`);
+    }
   }
 }
 const releaseLabel = fleet.release ? `Release ${fleet.release}` : "Library";
@@ -145,7 +166,7 @@ for (const name of selected) {
   if (!deploy) {
     results.push([name, "pushed (not deployed)"]);
   } else if (!copy.deploymentId) {
-    results.push([name, "pushed; NO deploymentId in fleet.json, web app not updated"]);
+    results.push([name, "pushed; NO deploymentId in the fleet file, web app not updated"]);
   } else if (!clasp(dir, ["create-deployment", "-i", copy.deploymentId, "-d", note])) {
     results.push([name, "pushed; DEPLOY FAILED"]);
   } else {

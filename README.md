@@ -1,8 +1,12 @@
 # Orchid Show Registration
 
-Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites. This program is based on the Mid-America Orchid Congress (MAOC) Show Schedule, but could be used with other show schedules. This project was initially developed using ChatGPT before switching over to Claude for re-packaging into a distributable version.
+Registration, judging, and reporting for orchid shows, built on Google Sheets, Google Apps Script, and Google Sites. This program is based on the Mid-America Orchid Congress (MAOC) Show Schedule, but could be used with other show schedules. It can only host one show at a time, but in a single judging region where societies do not have concurrent shows, multiple societies can share one program.
 
-> End-user help and the step-by-step tutorial live on the show's Google Site, not in this repository. This README describes how the system is put together and how a show runs through it.
+Contact spencer.aloysius@gmail.com if you wish to have a registration program set up for your society or judging region.  There is a service fee associated with set up and a yearly maintenance fee for support.  You may copy or fork this project for free under the BSD 3-Clause [license](LICENSE).
+
+This project was initially developed using ChatGPT before switching over to Claude for re-packaging into a distributable version.
+
+> **User help and tutorial:** [docs/tutorial/](docs/tutorial/), published with GitHub Pages from the `docs/` folder. This README describes how the system is put together and how a show runs through it.
 
 ## How the system is put together
 
@@ -92,10 +96,11 @@ Setup can be run again at any time (it's at the bottom of the menu) to change th
 6. **Assign judging teams.** The Judging Chair uses the **Judging Kanban** to decide which plants each judging team will judge.
    - **Set up the teams first** on the **Judging Teams** tab: give each team a **Team ID** (usually a number), and list its judges in **Team Members** as a comma-separated list. By convention the Team Captain is listed first.
    - Team IDs are required for the Judging Kanban; Team Members are not, so teams can be assigned before the judges are known.
-7. **Print judging sheets.** The Registrar prints judging sheets by team (**Judging Sheets by Team**). One copy per team is the **Master**: print it on different-colored paper or mark it. The Master goes to the team's Recording Clerk and comes back to the Show Chair, who uses it to record ribbons, or to check against the Ribbon Judging page if the team used e-voting.
+7. **Print judging sheets.** The Registrar should probably sort the **Orchid Registration** tab by **Exhibit** first, so entries are grouped by exhibit on the sheets. The Registrar then prints judging sheets by team (**Judging Sheets by Team**). One copy per team is the **Master**: print it on different-colored paper or mark it. The Master goes to the team's Recording Clerk and comes back to the Show Chair, who uses it to record ribbons, or to check against the Ribbon Judging page if the team used e-voting.
    - **Printing multiple copies:** in the printer dialog, set the number of copies and check **Collate**. Each copy then comes out as a complete set in order: the classes of one trophy group, then the next trophy group, and so on for the team.
    - The Registrar then staples all the classes in each trophy group together.
    - After the judging sheets are printed, the Registrar runs **Judging Teams Report** and prints a copy for the Judging Chair.
+   - **After the judging sheets are printed, the Orchid Registration tab must not be sorted.** This keeps the entry order on the Ribbon Judging page the same as on the printed judging sheets.
 8. **Judging day.** Judging sheets go out to the teams and ribbons are handed out. The Recording Clerk records results on the sheet, or by e-voting on the **Ribbon Judging** page of the Google Site. The Master copy is returned to receive the Best in Class ribbon. *E-voting needs a constant internet connection for the whole session: each check mark is sent to the Google Sheet as it is tapped, so a check mark made while the connection is down is not recorded.* If the connection drops, the page shows a red **Not connected to internet.** bar and puts the check mark back the way it was. Re-tap it once the bar goes away.
 9. **Record ribbons.** If a team didn't use e-voting, the Show Chair enters its ribbons.
 10. **Record special awards.** The Show Chair records special awards on the **Special Awards** page of the Google Site.
@@ -131,7 +136,3 @@ The code is split into a shared **library** and a small **installer** that lives
 - [installer/](installer/): the installer script (triggers, web app entry point, menu slots). Pushed to every society's spreadsheet by `npm run release`; the copies are listed in a fleet file kept outside this repository (format: [fleet/fleet.example.json](fleet/fleet.example.json)).
 - How to push updates, step by step: [docs/pushing-updates.md](docs/pushing-updates.md).
 - Plan and remaining work: [docs/library-installer-plan.md](docs/library-installer-plan.md).
-
-## License
-
-BSD 3-Clause. See [LICENSE](LICENSE).

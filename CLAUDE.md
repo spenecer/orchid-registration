@@ -24,7 +24,7 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 ## Documentation
 
 - [README.md](README.md) is for the git repo: how the system works and the show workflow. Keep it in sync when behavior or menu names change.
-- **To do: help files and a tutorial for end users** (Registrar, Judging Chair, Recording Clerks, Show Chair). These must be hosted on the Google Site, not in a README or other repo markdown.
+- **User help/tutorial** (for Registrars, Judging Chairs, Recording Clerks, Show Chairs) is in [docs/tutorial/](docs/tutorial/), published with GitHub Pages from `docs/` ([docs/_config.yml](docs/_config.yml) excludes the developer docs). Only the operator edits it. Keep it in step with the workflow in README and with menu/page names. Screenshots are in `docs/tutorial/images/`; blur email addresses and profile pictures.
 
 ## Where `clasp push` goes
 

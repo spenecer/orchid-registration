@@ -2,6 +2,7 @@
   "name": "orchid",
   "version": "1.0.0",
   "description": "Orchid show registration: Apps Script library + installer",
+  "license": "BSD-3-Clause",
   "scripts": {
     "library:push": "cd library && clasp push --force",
     "library:version": "cd library && clasp create-version",
@@ -11,7 +12,6 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
     "@google/clasp": "^3.4.1"

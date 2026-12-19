@@ -204,7 +204,7 @@
       const box = document.createElement("div");
       box.className = "aos-code-box";
       box.innerHTML = `
-        <input type="text" placeholder="Enter AOS code (e.g., AM 80)">
+        <input type="text" placeholder="AOS award(s), e.g. AM 80 or GC">
         <button>Save</button>
       `;
       const msg = document.createElement("div");
@@ -223,21 +223,23 @@
       btn.addEventListener("click", () => {
         const raw = input.value.trim();
 
-        // Allow one or more awards: CODE + space + two digits, comma separated
-        const pattern =
-          /^(?:AM|HCC|FCC|CCM|CCE|CBR|CHM|JC|AQ|SC|ST)\s\d{2}(?:\s*,\s*(?:AM|HCC|FCC|CCM|CCE|CBR|CHM|JC|AQ|SC|ST)\s\d{2})*$/i;
+        // One or more AOS awards, comma separated. Each is an award code, optionally followed
+        // by its points (e.g. AM 81, FCC 100); awards without points are just the code (e.g. GC).
+        const AOS_CODES = ["FCC", "AM", "HCC", "CCE", "CCM", "CBR", "CHM", "JC", "AQ", "SC", "GC", "ST", "EEC", "CMA", "AC", "AD"];
+        const award = new RegExp("^(" + AOS_CODES.join("|") + ")(?:\\s+(\\d{2,3}))?$", "i");
+        const parts = raw.split(",").map(v => v.trim().replace(/\s+/g, " "));
+        const bad = parts.filter(v => !award.test(v) || (award.exec(v)[2] && Number(award.exec(v)[2]) > 100));
 
-        if (!pattern.test(raw)) {
+        if (!raw || bad.length) {
           msg.textContent =
-            "❌ Format: AM 81 or AM 81, HCC 75 (code + space + two digits)";
+            "❌ " + (bad.length && raw ? "Not recognized: " + bad.join(", ") + ". " : "") +
+            "Use an AOS award code, with points if it has them: AM 81, HCC 75, GC. Codes: " +
+            AOS_CODES.join(", ") + ".";
           return;
         }
 
         // Normalize formatting before save
-        const normalized = raw
-          .split(",")
-          .map(v => v.trim().toUpperCase())
-          .join(", ");
+        const normalized = parts.map(v => v.toUpperCase()).join(", ");
 
         msg.textContent = "⏳ Saving...";
 

@@ -1,0 +1,7 @@
+title: Orchid Show Registration
+description: How to run an orchid show with the Orchid Show Registration sheet, menu and website.
+theme: jekyll-theme-cayman
+# Developer notes stay in the repository but aren't part of the help site.
+exclude:
+  - pushing-updates.md
+  - library-installer-plan.md

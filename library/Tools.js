@@ -1,5 +1,5 @@
 /**
- * Built-in label templates: Google Docs in the Content folder.
+ * Built-in label templates: Google Docs in the Templates folder.
  * Any other Google Doc in that folder whose name contains "Label" is also offered (see README).
  */
 const LABEL_TEMPLATES = [
@@ -71,7 +71,7 @@ function generatePlantLabels() {
 
 /**
  * Label templates for the dropdown: the built-ins, then any Google Doc in the same Drive folder as
- * the built-ins (Content) whose name contains "Label", by name. If that folder can't be read,
+ * the built-ins (Templates) whose name contains "Label", by name. If that folder can't be read,
  * only the built-ins are offered.
  */
 function listLabelTemplates_() {
@@ -92,7 +92,7 @@ function listLabelTemplates_() {
       templates.push(...custom);
     }
   } catch (e) {
-    // No access to the Content folder: built-ins only.
+    // No access to the Templates folder: built-ins only.
   }
   return templates;
 }

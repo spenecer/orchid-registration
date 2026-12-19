@@ -24,16 +24,16 @@ The registrar adds entries in one of two ways: uploading the Excel file through 
 ## Documentation
 
 - [README.md](README.md) is for the git repo: how the system works and the show workflow. Keep it in sync when behavior or menu names change.
-- **To do: help files and a tutorial for end users** (Registrar, Judging Chair, Recording Clerks, Show Chair). These must be hosted on the Google Site, not in a README or other repo markdown.
+- **User help/tutorial** (for Registrars, Judging Chairs, Recording Clerks, Show Chairs) is in [docs/tutorial/](docs/tutorial/), published with GitHub Pages from `docs/` ([docs/_config.yml](docs/_config.yml) excludes the developer docs). Only the operator edits it. Keep it in step with the workflow in README and with menu/page names. Screenshots are in `docs/tutorial/images/`; blur email addresses and profile pictures.
 
 ## Where `clasp push` goes
 
 `main` uses the library + installer layout; there is no root `.clasp.json`.
 
 - `library/.clasp.json` → **Orchid Library** (standalone, script `1mnE2VRz8Lb7RMhLwi5LLpIfIOoPwyvjV1_thddEKkhF6bk73JFE63GGD`). `npm run library:push`. It must never point at a sheet's script.
-- [fleet/fleet.json](fleet/fleet.json) → every installer copy; `npm run release` pushes to all of them.
-  - `sandbox`: sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`, uses library HEAD. `npm run sandbox:push`.
-  - `production`: sheet `PRODUCTION_SHEET_ID_REMOVED`, script `PRODUCTION_SCRIPT_ID_REMOVED`, pinned to `libraryVersion`. Its Site uses the `/exec` link of the deployment in `fleet.json`.
+- **Fleet file** → every installer copy; `npm run release` pushes to all of them. It is **not in this repo** (the repo is public): it's `fleet.json` in the private `orchid-fleet` repo cloned at `../orchid-fleet/` (or `$ORCHID_FLEET`, or git-ignored `fleet/fleet.json`). [fleet/fleet.example.json](fleet/fleet.example.json) shows the format. Production's IDs live there; **never write production sheet, script or deployment IDs into this repo.**
+  - `sandbox`: sheet `1KOSQuMrrnfUD4PUSdpd_MtZanhuxAybU6kcaPgU5tus`, script `19s3kXGJuhsI4v61ekMKF7GxejHtiJh37xoRzAPrbzdXbx-2ogXrGhwQH`, uses library HEAD. `npm run sandbox:push`. The sandbox is public on purpose.
+  - `production`: pinned to the current release's library version.
 
 Never hardcode a spreadsheet ID; use the bound sheet (`getActiveSpreadsheet()`).
 

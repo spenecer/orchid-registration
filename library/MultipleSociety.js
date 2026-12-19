@@ -1,5 +1,6 @@
 /**
- * Displays available societies and lets the user select one.
+ * Menu: Setup Show. Shows a dialog with a dropdown of the societies (from the tabs ending in
+ * " Classes"); the dialog calls setUpSocietyShow().
  *
  * Society-specific tabs:
  *   <Society> Classes
@@ -30,177 +31,176 @@ function selectSocietyShow() {
     return;
   }
 
-  // Display available societies as a numbered list.
-  const options = societies
-    .map((name, index) => `${index + 1}. ${name}`)
-    .join('\n');
+  const html = HtmlService.createHtmlOutput(`
+    ${include("Server")}
+    <style>
+      body { font-family: Arial, sans-serif; padding: 15px; font-size: 14px; }
+      select, button { font-size: 14px; padding: 6px; }
+      ul { padding-left: 20px; }
+    </style>
+    <label for="societySelect">Choose the society whose show you want to set up:</label><br/>
+    <select id="societySelect" style="width: 100%; margin-top: 10px; font-size: 16px; padding: 5px;">
+      ${societies.map(name => `<option value="${escapeHtml_(name)}">${escapeHtml_(name)}</option>`).join('')}
+    </select>
+    <p>Setting up the show:</p>
+    <ul>
+      <li>replaces Classes and clears the Assigned Team values;</li>
+      <li>replaces Trophy Group;</li>
+      <li>replaces Special Awards, if the society has a Special Awards tab.</li>
+    </ul>
+    <p>The shared Trophy Exhibits tab is not changed.</p>
+    <button id="okBtn" onclick="submit()">Set Up Show</button>
+    <button onclick="google.script.host.close()">Cancel</button>
+    <p id="result"></p>
+    <script>
+      function submit() {
+        const society = document.getElementById('societySelect').value;
+        const result = document.getElementById('result');
+        document.getElementById('okBtn').disabled = true;
+        result.textContent = 'Setting up ' + society + '…';
+        orchid.run
+          .withSuccessHandler(msg => { result.textContent = '✅ ' + msg; result.style.whiteSpace = 'pre-wrap'; })
+          .withFailureHandler(err => {
+            result.textContent = '❌ ' + err.message;
+            document.getElementById('okBtn').disabled = false;
+          })
+          .setUpSocietyShow(society);
+      }
+    </script>
+  `).setWidth(480).setHeight(460);
 
-  const response = ui.prompt(
-    'Select Society Show',
-    'Enter the number of the society whose show you want to configure:\n\n' +
-      options,
-    ui.ButtonSet.OK_CANCEL
-  );
-
-  if (response.getSelectedButton() !== ui.Button.OK) {
-    return;
-  }
-
-  const selection = response.getResponseText().trim();
-  const index = Number(selection) - 1;
-
-  if (
-    selection === '' ||
-    !Number.isInteger(Number(selection)) ||
-    index < 0 ||
-    index >= societies.length
-  ) {
-    ui.alert('Invalid selection. Please run the function again.');
-    return;
-  }
-
-  const society = societies[index];
-
-  const confirm = ui.alert(
-    'Confirm Society Change',
-    'Configure the reference data for ' + society + '?\n\n' +
-      '• Classes will be replaced and Assigned Team values cleared.\n' +
-      '• Trophy Group data will be replaced.\n' +
-      '• Special Awards will be replaced only if a matching template exists.\n\n' +
-      'The shared Trophy Exhibits tab will not be changed.',
-    ui.ButtonSet.YES_NO
-  );
-
-  if (confirm !== ui.Button.YES) {
-    return;
-  }
-
-  try {
-    replaceSocietyClasses_(ss, society);
-    replaceSocietyTrophyGroups_(ss, society);
-    replaceSocietySpecialAwards_(ss, society);
-
-    ui.alert(
-      'Society Setup Complete',
-      'Reference data has been updated for ' + society + '.',
-      ui.ButtonSet.OK
-    );
-  } catch (error) {
-    ui.alert(
-      'Society Setup Error',
-      error.message,
-      ui.ButtonSet.OK
-    );
-    throw error;
-  }
+  ui.showModalDialog(html, 'Setup Show');
 }
 
 /**
- * Replaces the society-specific Classes data.
+ * Called from the Setup Show dialog: copies the chosen society's Classes, Trophy Group and
+ * (if present) Special Awards into the live tabs. Returns a message; throws on errors.
+ */
+function setUpSocietyShow(society) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName(society + ' Classes')) {
+    throw new Error('There is no "' + society + ' Classes" tab.');
+  }
+  const notes = replaceSocietyClasses_(ss, society);
+  replaceSocietyTrophyGroups_(ss, society);
+  replaceSocietySpecialAwards_(ss, society);
+  return ['The show is set up for ' + society + '.'].concat(notes).join('\n\n');
+}
+
+/**
+ * Replaces the live Classes tab with the society's Classes tab.
  *
- * Copies:
- *   Trophy Group, Class, Description, IsOrchid
+ * Copies Trophy Group, Class, Description and IsOrchid by header name, clears Assigned Team,
+ * and keeps the destination's headers and formatting. Societies may have different numbers
+ * of classes: the destination is cleared and gets exactly the society's rows.
  *
- * Clears Assigned Team values.
- * Preserves destination headers and formatting.
+ * IsOrchid is optional in the society tab. Without it, each class keeps the IsOrchid value it
+ * has in the live Classes tab now (matched by class number); classes not found there are left
+ * unticked and listed in the returned notes.
+ *
+ * @return {string[]} Notes for the Show Chair (empty if there is nothing to point out).
  */
 function replaceSocietyClasses_(ss, society) {
   const target = ss.getSheetByName(SHEETS.CLASSES);
   const source = ss.getSheetByName(society + ' Classes');
+  if (!target) throw new Error('Destination tab "Classes" was not found.');
+  if (!source) throw new Error('Source tab "' + society + ' Classes" was not found.');
 
-  if (!target) {
-    throw new Error('Destination tab "Classes" was not found.');
-  }
+  const fields = ['Trophy Group', 'Class', 'Description'];
+  const targetMap = headerMap_(getHeaders_(target));
+  const sourceMap = headerMap_(getHeaders_(source));
 
-  if (!source) {
-    throw new Error(
-      'Source tab "' + society + ' Classes" was not found.'
-    );
-  }
-
-  const fields = [
-    'Trophy Group',
-    'Class',
-    'Description',
-    'IsOrchid'
-  ];
-
-  const targetHeaders = getHeaders_(target);
-  const sourceHeaders = getHeaders_(source);
-  const targetMap = headerMap_(targetHeaders);
-  const sourceMap = headerMap_(sourceHeaders);
-
-  fields.forEach(header => {
+  fields.concat(['IsOrchid', 'Assigned Team']).forEach(header => {
     if (targetMap[header] === undefined) {
-      throw new Error(
-        'Classes destination is missing header: ' + header
-      );
-    }
-
-    if (sourceMap[header] === undefined) {
-      throw new Error(
-        '"' + source.getName() + '" is missing header: ' + header
-      );
+      throw new Error('Classes destination is missing header: ' + header);
     }
   });
+  fields.forEach(header => {
+    if (sourceMap[header] === undefined) {
+      throw new Error('"' + source.getName() + '" is missing header: ' + header);
+    }
+  });
+  const sourceHasIsOrchid = sourceMap['IsOrchid'] !== undefined;
 
-  if (targetMap['Assigned Team'] === undefined) {
-    throw new Error(
-      'Classes destination is missing header: Assigned Team'
-    );
-  }
-
+  const notes = [];
   const sourceCount = Math.max(0, source.getLastRow() - 1);
   const targetLastRow = target.getLastRow();
 
-  // Read the source before clearing the destination.
+  // Read everything before clearing the destination.
   const sourceRows = sourceCount > 0
-    ? source.getRange(
-        2, 1, sourceCount, source.getLastColumn()
-      ).getValues()
+    ? source.getRange(2, 1, sourceCount, source.getLastColumn()).getValues()
     : [];
+
+  const currentIsOrchid = {};
+  if (!sourceHasIsOrchid && targetLastRow > 1) {
+    target.getRange(2, 1, targetLastRow - 1, target.getLastColumn()).getValues().forEach(row => {
+      const cls = normalize(row[targetMap['Class']]);
+      if (cls) currentIsOrchid[cls] = asBool(row[targetMap['IsOrchid']]);
+    });
+  }
 
   // Clear all existing destination data, including team assignments.
   if (targetLastRow > 1) {
-    target.getRange(
-      2, 1, targetLastRow - 1, target.getLastColumn()
-    ).clearContent();
+    target.getRange(2, 1, targetLastRow - 1, target.getLastColumn()).clearContent();
   }
 
-  // Copy each requested field by matching its header.
-  fields.forEach(header => {
-    if (sourceCount === 0) return;
+  // Copy each field by matching its header.
+  if (sourceCount > 0) {
+    fields.forEach(header => {
+      target.getRange(2, targetMap[header] + 1, sourceCount, 1)
+        .setValues(sourceRows.map(row => [row[sourceMap[header]]]));
+    });
+  }
 
-    const values = sourceRows.map(row => [
-      row[sourceMap[header]]
-    ]);
-
-    target.getRange(
-      2, targetMap[header] + 1, sourceCount, 1
-    ).setValues(values);
+  // IsOrchid: from the society tab if it has the column, otherwise from the live tab as it was.
+  const notFound = [];
+  const isOrchid = sourceRows.map(row => {
+    if (sourceHasIsOrchid) return [asBool(row[sourceMap['IsOrchid']])];
+    const cls = normalize(row[sourceMap['Class']]);
+    if (!cls) return [false];
+    if (currentIsOrchid[cls] === undefined) {
+      notFound.push(String(row[sourceMap['Class']]).trim());
+      return [false];
+    }
+    return [currentIsOrchid[cls]];
   });
 
-  // Preserve checkbox behavior in IsOrchid.
-  // Insert checkboxes for the populated rows, or one blank row
-  // if the source contains no data rows.
-  const checkboxRowCount = Math.max(sourceCount, 1);
-  const checkboxRange = target.getRange(
-    2,
-    targetMap['IsOrchid'] + 1,
-    checkboxRowCount,
-    1
-  );
-
+  // Checkboxes for the populated rows (or one blank row if the society has no classes).
+  const checkboxRange = target.getRange(2, targetMap['IsOrchid'] + 1, Math.max(sourceCount, 1), 1);
   checkboxRange.insertCheckboxes();
+  if (sourceCount > 0) checkboxRange.offset(0, 0, sourceCount, 1).setValues(isOrchid);
 
-  // Restore the source checkbox values.
-  if (sourceCount > 0) {
-    checkboxRange.offset(0, 0, sourceCount, 1).setValues(
-      sourceRows.map(row => [
-        row[sourceMap['IsOrchid']] === true
-      ])
+  if (!sourceHasIsOrchid) {
+    notes.push(
+      '"' + source.getName() + '" has no IsOrchid column, so each class kept the IsOrchid ' +
+      'value it had in the Classes tab.'
     );
+    if (notFound.length) {
+      notes.push(
+        'These classes were not in the Classes tab before, so IsOrchid is unticked. ' +
+        'Tick the ones that are plants: ' + notFound.join(', ') + '.'
+      );
+    }
   }
+
+  // Tick boxes left below the last class (e.g. the previous show had more classes).
+  const firstExtraRow = Math.max(sourceCount, 1) + 2;
+  const maxRows = target.getMaxRows();
+  if (maxRows >= firstExtraRow) {
+    const extra = target.getRange(firstExtraRow, targetMap['IsOrchid'] + 1, maxRows - firstExtraRow + 1, 1)
+      .getDataValidations()
+      .filter(r => r[0] && r[0].getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CHECKBOX)
+      .length;
+    if (extra) {
+      notes.push(
+        'The Classes tab has ' + extra + ' tick box' + (extra === 1 ? '' : 'es') +
+        ' below the last class (row ' + (sourceCount + 1) + '). ' +
+        (extra === 1 ? 'It is' : 'They are') + ' not counted in reports.'
+      );
+    }
+  }
+
+  return notes;
 }
 
 /**

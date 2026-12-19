@@ -1,0 +1,20 @@
+{
+  "release": "1",
+  "libraryVersion": 1,
+  "releases": {
+    "1": 1
+  },
+  "copies": {
+    "sandbox": {
+      "scriptId": "YOUR_SANDBOX_SHEET_SCRIPT_ID",
+      "deploymentId": "YOUR_SANDBOX_WEB_APP_DEPLOYMENT_ID",
+      "library": "HEAD",
+      "note": "Test copy. \"library\": \"HEAD\" uses the library's latest pushed code (works only for people who can edit the library)."
+    },
+    "my-society": {
+      "scriptId": "SCRIPT_ID_OF_THE_SHEETS_BOUND_SCRIPT",
+      "deploymentId": "WEB_APP_DEPLOYMENT_ID",
+      "note": "Uses the library version of the current release."
+    }
+  }
+}

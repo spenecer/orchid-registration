@@ -52,35 +52,26 @@ function archiveShowFiles_(name, ss) {
 }
 
 /**
- * Asks for the society and year and returns "<Society> <Year>", or null if cancelled.
- * A blank year means the current year.
+ * Asks once for the archive folder name, "<Society> <Year>", and returns it, or null if cancelled.
+ * If the answer doesn't end in a 4-digit year, the current year is added.
  */
 function promptArchiveName_(ui) {
-  const societyResp = ui.prompt(
+  const thisYear = String(new Date().getFullYear());
+  const resp = ui.prompt(
     "Clear Last Show: Archive",
     "Judging sheets and reports will be moved to an archive folder named \"<Society> <Year>\".\n\n" +
-      "Society name (for example, AOS):",
+      `Society and show year (for example, AOS ${thisYear}). If you leave out the year, ${thisYear} is used:`,
     ui.ButtonSet.OK_CANCEL
   );
-  if (societyResp.getSelectedButton() !== ui.Button.OK) return null;
-  const society = societyResp.getResponseText().trim();
+  if (resp.getSelectedButton() !== ui.Button.OK) return null;
+
+  const answer = resp.getResponseText().trim().replace(/\s+/g, " ");
+  const match = answer.match(/^(.*?)\s*(\d{4})$/);
+  const society = (match ? match[1] : answer).trim();
+  const year = match ? match[2] : thisYear;
   if (!society) {
     ui.alert("A society name is required. Nothing was cleared.");
     return null;
   }
-
-  const thisYear = String(new Date().getFullYear());
-  const yearResp = ui.prompt(
-    "Clear Last Show: Archive",
-    `Show year (leave blank for ${thisYear}):`,
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (yearResp.getSelectedButton() !== ui.Button.OK) return null;
-  const year = yearResp.getResponseText().trim() || thisYear;
-  if (!/^\d{4}$/.test(year)) {
-    ui.alert(`"${year}" isn't a 4-digit year. Nothing was cleared.`);
-    return null;
-  }
-
   return `${society} ${year}`;
 }
